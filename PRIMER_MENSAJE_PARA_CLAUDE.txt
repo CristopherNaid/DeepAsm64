@@ -1,0 +1,15 @@
+Hola Claude. Estamos en la carpeta C:\DeepAsm64 de mi proyecto DeepAsm 64 (Proyecto N.º 123, Feria Facultativa FICCT – UAGRM).
+
+1. Lee primero CLAUDE.md completo y usa la skill "deepasm64-proyecto123". Ahí está todo el contexto: equipo, cifras, comandos y reglas.
+2. No me hagas preguntas ni me pidas confirmaciones: decide lo razonable, hazlo y al final dime qué hiciste.
+3. Puedes manejar mi computadora (PowerShell, WSL, PowerPoint, Word y el navegador) e instalar lo que falte (mira LEEME_PRIMERO.md).
+4. Ya tengo Supabase, Vercel, AWS y GitHub configurados de antes. Antes de cambiar algo ahí, revisa cómo está.
+5. Nunca subas a GitHub .env, .pem, ENTREGABLES/ ni herramientas/carta/. Las claves secretas van solo en el servidor.
+
+Primera tarea: comprueba que todo funcione en mi PC.
+- Instala lo que falte.
+- Compila el motor en WSL (motor/make).
+- Prueba normas/consultar.mjs con "¿Cuál es el quórum del ICU?" (debe salir Estatuto Art. 27).
+- Abre la presentación interactiva con iniciar_tutor_ia.bat y Ollama.
+- Abre ENTREGABLES\1. Presentacion\DeepAsm64_Presentacion.pptx en PowerPoint y revisa que las animaciones funcionen.
+Después dime qué quedó listo y seguimos con lo que te pida.

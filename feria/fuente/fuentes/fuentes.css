@@ -1,0 +1,17 @@
+@font-face{font-family:"Slab";src:url("roboto-slab-latin-500-normal.woff2");font-weight:500}
+@font-face{font-family:"Slab";src:url("roboto-slab-latin-700-normal.woff2");font-weight:700}
+@font-face{font-family:"Slab";src:url("roboto-slab-latin-800-normal.woff2");font-weight:800}
+@font-face{font-family:"Slab";src:url("roboto-slab-latin-900-normal.woff2");font-weight:900}
+@font-face{font-family:"Mono";src:url("jetbrains-mono-latin-400-normal.woff2");font-weight:400}
+@font-face{font-family:"Mono";src:url("jetbrains-mono-latin-700-normal.woff2");font-weight:700}
+@font-face{font-family:"HerosCn";src:url("texgyreheroscn-bold.ttf");font-weight:700}
+@font-face{font-family:"Termes";src:url("texgyretermes-regular.ttf");font-weight:400}
+@font-face{font-family:"InterL";src:url("inter-latin-400-normal.woff2");font-weight:400}
+@font-face{font-family:"InterL";src:url("inter-latin-400-italic.woff2");font-weight:400;font-style:italic}
+@font-face{font-family:"InterL";src:url("inter-latin-500-normal.woff2");font-weight:500}
+@font-face{font-family:"InterL";src:url("inter-latin-600-normal.woff2");font-weight:600}
+@font-face{font-family:"InterL";src:url("inter-latin-700-normal.woff2");font-weight:700}
+@font-face{font-family:"InterL";src:url("inter-latin-800-normal.woff2");font-weight:800}
+@font-face{font-family:"TermesBI";src:url("texgyretermes-bolditalic.ttf");font-weight:700;font-style:italic}
+@font-face{font-family:"Slab";src:url("roboto-slab-greek-900-normal.woff2");font-weight:900;unicode-range:U+0370-03FF}
+@font-face{font-family:"InterL";src:url("inter-greek-400-normal.woff2");font-weight:400;unicode-range:U+0370-03FF}

@@ -1,0 +1,407 @@
+% ============================================================
+\section{RELACIÓN CON LOS CONTENIDOS DE LA ASIGNATURA.}
+\label{sec:asignatura}
+% ============================================================
+
+DeepAsm~64 no utiliza solo instrucciones de punto flotante: cada tema
+desarrollado en la asignatura \textit{Programación Ensamblador} cumple una función concreta dentro del motor.
+La Tabla~\ref{tab:temas} relaciona cada tema con las instrucciones que lo
+aplican y el módulo donde se encuentran.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.45}
+\caption{Temas de la asignatura aplicados en el motor DeepAsm 64}
+\label{tab:temas}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.2\textwidth}|>{\raggedright\arraybackslash}p{0.27\textwidth}|>{\raggedright\arraybackslash}p{0.43\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Tema} & \textbf{Instrucciones / directivas} & \textbf{Uso dentro del motor} \\
+\hline
+Sistemas numéricos & \texttt{div}, \texttt{shr}, \texttt{and}, \texttt{add '0'} &
+Conversión de enteros a texto decimal (división sucesiva entre 10) y de valores a texto binario bit a bit (\texttt{salida.asm}). \\ \hline
+Complemento a 2 & \texttt{neg}, \texttt{test}, \texttt{jns} &
+Lectura de parámetros negativos, impresión de enteros con signo y visualización de $-$época en 16 bits (\texttt{sistema.asm}, \texttt{main.asm}). \\ \hline
+Punto flotante & \texttt{movss}, \texttt{addss}, \texttt{subss}, \texttt{mulss}, \texttt{divss}, \texttt{comiss}, \texttt{cvtsi2ss} &
+Forward pass, error, descenso de gradiente, MSE y criterio de parada (\texttt{nucleo.asm}, \texttt{main.asm}). \\ \hline
+Procesador x86-64 & RAX--R15, XMM0--XMM9, \texttt{syscall}, \texttt{rdtsc} &
+Registros de 64 bits, registros vectoriales SSE y llamadas al sistema de Linux sin librería C. \\ \hline
+Tipos de datos & \texttt{db}, \texttt{dw}, \texttt{dd}, \texttt{dq} &
+BYTE (versión), WORD (límite de épocas), DWORD (flotantes IEEE~754), QWORD (potencias de 10 y contadores). \\ \hline
+MOV y XOR & \texttt{mov}, \texttt{movd}, \texttt{movzx}, \texttt{xor reg,reg}, \texttt{xorps} &
+Copia de datos entre registros y memoria; puesta a cero de contadores y del peso inicial ($W = B = 0$). \\ \hline
+Variables de reserva & \texttt{resb}, \texttt{resd}, \texttt{resq} &
+Sección \texttt{.bss}: peso, sesgo, tasa de aprendizaje, MSE, búferes de texto y estructura de tiempo. \\ \hline
+JMP y CMP & \texttt{cmp}, \texttt{jl}, \texttt{jb}, \texttt{ja}, \texttt{je}, \texttt{jne}, \texttt{jmp} &
+Bucle de ejemplos y de épocas, selección del modo de ejecución, lectura de teclas y validación de rangos. \\ \hline
+\end{tabular}
+\end{table}
+
+El Código~\ref{lst:tipos} muestra cómo se declaran los cuatro tipos de datos
+y las variables de reserva que usa el motor.
+
+\begin{bloque}
+\begin{lstlisting}[caption={Tipos de datos (main.asm) y variables de reserva (nucleo.asm)}, label=lst:tipos]
+section .data
+version      db 1                   ; BYTE
+max_epocas   dw 2000                ; WORD  (limite del modo consola)
+tolerancia   dd 0.000001            ; DWORD (float IEEE 754 de 32 bits)
+max_ciclos   dq 0xFFFFFFFFFFFFFFFF  ; QWORD
+
+section .bss                        ; variables de reserva
+peso_w      resd 1                  ; W   (float 32 bits)
+sesgo_b     resd 1                  ; B   (float 32 bits)
+alfa        resd 1                  ; tasa de aprendizaje
+mse         resd 1                  ; error cuadratico medio de la epoca
+\end{lstlisting}
+\end{bloque}
+
+El Código~\ref{lst:c2} aplica complemento a 2 al leer un número negativo
+escrito como texto, y el Código~\ref{lst:xor} usa \texttt{XOR} para poner en
+cero los registros antes de entrenar.
+
+\begin{bloque}
+\begin{lstlisting}[caption={Conversión de texto a entero con signo (sistema.asm)}, label=lst:c2]
+.digito:
+    movzx   ecx, byte [rsi]
+    sub     ecx, '0'
+    cmp     ecx, 9
+    ja      .fin                    ; no es digito (comparacion sin signo)
+    imul    rax, rax, 10
+    add     rax, rcx
+    inc     rsi
+    jmp     .digito
+.fin:
+    test    ebx, ebx
+    jz      .listo
+    neg     rax                     ; complemento a 2
+\end{lstlisting}
+\end{bloque}
+
+\begin{bloque}
+\begin{lstlisting}[caption={Puesta a cero con XOR (nucleo.asm)}, label=lst:xor]
+reiniciar_modelo:
+    xorps   xmm1, xmm1              ; XMM1 = 0.0 (XOR consigo mismo)
+    movss   [peso_w], xmm1          ; W = 0
+    movss   [sesgo_b], xmm1         ; B = 0
+    movss   [mse], xmm1
+    ret
+\end{lstlisting}
+\end{bloque}
+
+% ============================================================
+\section{DISEÑO E IMPLEMENTACIÓN DEL MOTOR.}
+% ============================================================
+
+\subsection{Modos de Ejecución.}
+
+El mismo binario \texttt{deepasm64} funciona en tres modos, según los
+argumentos con los que se ejecuta:
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.45}
+\caption{Modos de ejecución del motor}
+\label{tab:modos}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.33\textwidth}|>{\raggedright\arraybackslash}p{0.57\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Comando} & \textbf{Comportamiento} \\
+\hline
+\texttt{./deepasm64} & Consola interactiva con colores ANSI: \texttt{ENTER} avanza una época, \texttt{r} pasa a modo continuo y \texttt{q} sale. \\ \hline
+\texttt{./deepasm64 json M B ALFA EPOCAS} & Imprime una línea JSON por época con $W$, $B$, MSE, los 32 bits de XMM1 y XMM2 y los ciclos. Es el modo que usa la web. \\ \hline
+\texttt{./deepasm64 bench EPOCAS} & Entrena sin imprimir y reporta los ciclos (RDTSC) y nanosegundos totales. \\ \hline
+\end{tabular}
+\end{table}
+
+En el modo JSON, $M$ y $B$ se pasan en milésimas y $\alpha$ en millonésimas
+(por ejemplo, \texttt{json 2500 1000 10000 400} significa
+$Y = 2.5X + 1.0$, $\alpha = 0.01$ y 400 épocas). El motor limita cada valor
+a un rango seguro con la rutina \texttt{limitar}, basada en \texttt{cmp},
+\texttt{jge} y \texttt{jle}.
+
+\subsection{Diagramas de Flujo del Motor.}
+
+El comportamiento del motor se describe con tres diagramas de flujo, de lo general a lo
+particular, dibujados en draw.io con la simbología estándar: elipses para inicio y fin,
+rectángulos redondeados para procesos, rectángulos con barras laterales para subrutinas
+(\texttt{call}), paralelogramos para entrada y salida, y rombos para decisiones. Cada decisión
+corresponde a una comparación real del código (\texttt{cmp}, \texttt{comiss}) seguida de un salto
+condicional (\texttt{je}, \texttt{jl}, \texttt{jb}).
+
+\subsubsection{Selección del modo de ejecución.}
+
+Al empezar en \texttt{\_start}, el programa lee \texttt{argc} y \texttt{argv} desde la pila, donde
+Linux los deja al cargar el proceso (Figura~\ref{fig:flujo_modos}). Si no hay argumentos
+(\texttt{argc = 1}) entra al modo consola; si los hay, compara la primera letra del primer
+argumento con \texttt{'j'} y \texttt{'b'} para elegir entre el modo JSON, que usa la web, y el
+modo de medición. Cualquier otra entrada muestra el modo de uso. Las tres ramas terminan en la
+misma salida, \texttt{sys\_exit}, sin usar la librería de C.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{diagramas/flujo_modos.png}
+\caption{Selección del modo de ejecución en \texttt{main.asm} (elaborado en draw.io).}
+\label{fig:flujo_modos}
+\end{figure}
+
+El análisis del diagrama muestra dos decisiones de diseño. Primero, el modo JSON y el modo
+de medición reutilizan exactamente la misma subrutina \texttt{entrenar\_epoca}; solo cambia lo
+que se hace con el resultado (imprimirlo por época o medir el total). Así, lo que se ve en la
+web y lo que se mide con RDTSC es el mismo código. Segundo, en el modo JSON los números llegan
+como texto: \texttt{texto\_a\_entero} los convierte a enteros, \texttt{limitar} los acota con
+\texttt{cmp}/\texttt{jge}/\texttt{jle} y recién entonces \texttt{cvtsi2ss} y \texttt{divss} los
+pasan a reales IEEE~754, de modo que ningún valor fuera de rango entra a los registros XMM.
+
+\subsubsection{Ciclo del modo consola.}
+
+La Figura~\ref{fig:diseno_app} sigue el código de \texttt{modo\_consola}. Cada vuelta mide los
+ciclos de una época con RDTSC antes y después de llamar a \texttt{entrenar\_epoca}. Si la variable
+\texttt{continuo} vale 0, se muestra el estado y se espera una tecla: \texttt{q} termina el
+programa, \texttt{r} activa el modo continuo y \texttt{ENTER} solo avanza. Los tres caminos que
+siguen entrenando se unen en el punto negro antes de las dos condiciones de parada.
+
+\begin{figure}[H]
+\centering
+\includegraphics[height=0.80\textheight,keepaspectratio]{diagramas/flujo_entrenamiento.png}
+\caption{Diagrama de flujo del ciclo de entrenamiento en modo consola (elaborado en draw.io).}
+\label{fig:diseno_app}
+\end{figure}
+
+Las dos condiciones de parada se evalúan en orden. La primera compara el MSE con la tolerancia
+$10^{-6}$ usando \texttt{comiss}, que compara reales y deja el resultado en las banderas ZF y CF;
+por eso el salto que corresponde es \texttt{jb} (\textit{jump if below}, CF = 1) y no \texttt{jl},
+que es para enteros con signo. La segunda limita el entrenamiento a 2000 épocas con
+\texttt{cmp} y \texttt{jl}, para que el programa termine aunque la tasa de aprendizaje sea tan
+grande que el error nunca baje. Con los valores por defecto, la neurona alcanza la tolerancia
+en la época 261, mucho antes del límite.
+
+\subsubsection{Bucle interno: la rutina \texttt{entrenar\_epoca}.}
+
+La Figura~\ref{fig:flujo_epoca} detalla el bloque de subrutina del diagrama anterior. A la
+izquierda están los pasos del algoritmo del perceptrón y, a la derecha, las instrucciones NASM
+que los ejecutan, tomadas de \texttt{nucleo.asm}. Los colores agrupan las etapas: lectura del
+ejemplo (morado), cálculo del error (rojo) y ajuste de los parámetros (verde).
+
+\begin{figure}[H]
+\centering
+\includegraphics[height=0.80\textheight,keepaspectratio]{diagramas/flujo_epoca.png}
+\caption{Diagrama de flujo de \texttt{entrenar\_epoca} con la instrucción de cada paso (elaborado en draw.io).}
+\label{fig:flujo_epoca}
+\end{figure}
+
+El diagrama deja ver por qué la rutina es rápida (entre 12 y 16 ciclos de reloj por iteración, según la medición de la Sección de resultados). Dentro del
+bucle no hay accesos a \texttt{.bss} para $W$ ni para $B$: se cargan una sola vez en XMM1 y XMM2
+antes de empezar y se guardan una sola vez al terminar. Lo único que se lee de memoria en cada
+vuelta es $X[i]$, $m$ y $b$. El contador RCX es a la vez índice del arreglo
+(\texttt{[rsi + rcx*4]}) y condición del bucle (\texttt{cmp rcx, N\_DATOS}), y los registros que
+la rutina modifica sin ser resultados (RCX y RSI) se guardan y recuperan con \texttt{push} y
+\texttt{pop}, como se explica en la Sección~\ref{sec:memoria_motor}.
+
+\subsection{Arquitectura Modular y Diagrama de Clases del Motor.}
+
+El motor se divide en cinco módulos \texttt{.asm}, ensamblados por separado
+con NASM y enlazados con \texttt{ld} en un ejecutable ELF de 64 bits que no
+depende de ninguna librería externa. Aunque el Ensamblador no tiene clases,
+cada módulo se comporta como una: agrupa sus datos (secciones \texttt{.data} y
+\texttt{.bss}) y expone rutinas públicas con la directiva \texttt{global}. La
+Figura~\ref{fig:arquitectura_motor} lo representa en notación UML (página horizontal): \texttt{+} indica un símbolo
+\texttt{global} y \texttt{-} uno interno.
+
+
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Responsabilidad de cada módulo del motor}
+\label{tab:modulos}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.2\textwidth}|>{\raggedright\arraybackslash}p{0.7\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Módulo} & \textbf{Responsabilidad} \\
+\hline
+\texttt{main.asm} & Punto de entrada \texttt{\_start}, lectura de argumentos, modos consola, JSON y benchmark. \\ \hline
+\texttt{nucleo.asm} & Datos de entrenamiento, forward pass, error, descenso de gradiente y MSE. \\ \hline
+\texttt{ieee754.asm} & Separación de signo, exponente y mantisa; impresión en colores ANSI. \\ \hline
+\texttt{salida.asm} & Impresión de texto, enteros, decimales y cadenas de bits usando solo \texttt{sys\_write}. \\ \hline
+\texttt{sistema.asm} & Lectura de teclado, \texttt{RDTSC}, \texttt{clock\_gettime}, conversión de texto a entero y salida del programa. \\ \hline
+\end{tabular}
+\end{table}
+
+
+
+
+\subsection{Asignación de Registros XMM.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Asignación de registros XMM en DeepAsm 64}
+\label{tab:registros_xmm}
+\begin{tabular}{|c|p{0.45\textwidth}|p{0.3\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Registro} & \textbf{Rol en el algoritmo} & \textbf{Variable} \\
+\hline
+XMM0 & Entrada de la neurona & $X$ \\ \hline
+XMM1 & Peso sináptico & $W$ \\ \hline
+XMM2 & Sesgo (\textit{bias}) & $B$ \\ \hline
+XMM3 & Salida predicha & $\hat{Y}$ \\ \hline
+XMM4 & Tasa de aprendizaje & $\alpha$ \\ \hline
+XMM5 & Salida real u objetivo & $Y_{real}$ \\ \hline
+XMM6 & Error calculado & $Error$ \\ \hline
+XMM7 & Incremento ($\alpha \cdot Error$, luego $\Delta W$) & $\Delta$ \\ \hline
+XMM8 & Suma de errores al cuadrado & $\sum Error^2$ \\ \hline
+XMM9 & Error al cuadrado del ejemplo actual & $Error^2$ \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth,height=0.82\textheight,keepaspectratio]{diagramas/clases_motor.png}
+\caption{Diagrama de clases del motor: módulos NASM, sus variables y sus rutinas (elaborado en draw.io).}
+\label{fig:arquitectura_motor}
+\end{figure}
+\end{landscape}
+
+
+\input{memoria_motor}
+
+\subsection{Código Fuente de los Módulos.}
+
+A continuación se presentan los fragmentos centrales del motor, tomados del
+código real que se compila y ejecuta. El código completo está en el
+Anexo~2.
+
+\subsubsection{Forward Pass, Error y Descenso de Gradiente (nucleo.asm).}
+
+\begin{bloque}
+\begin{lstlisting}[caption={Bucle de entrenamiento de una época (nucleo.asm)}, label=lst:nucleo]
+    lea     rsi, [datos_x]
+    xor     rcx, rcx                ; indice i = 0
+.bucle:
+    movss   xmm0, [rsi + rcx*4]     ; XMM0 = X[i]
+    ; --- salida deseada: Y_real = m*X + b ---
+    movss   xmm5, [m_obj]
+    mulss   xmm5, xmm0
+    addss   xmm5, [b_obj]
+    ; --- FORWARD PASS: Y_pred = X*W + B ---
+    movss   xmm3, xmm0
+    mulss   xmm3, xmm1
+    addss   xmm3, xmm2
+    ; --- ERROR = Y_real - Y_pred ---
+    movss   xmm6, xmm5
+    subss   xmm6, xmm3
+    ; --- acumular error^2 para el MSE ---
+    movss   xmm9, xmm6
+    mulss   xmm9, xmm6
+    addss   xmm8, xmm9
+    ; --- GRADIENTE: B += alfa*Error ; W += alfa*Error*X ---
+    movss   xmm7, xmm4
+    mulss   xmm7, xmm6              ; XMM7 = alfa * Error
+    addss   xmm2, xmm7              ; B = B + alfa*Error
+    mulss   xmm7, xmm0              ; XMM7 = alfa * Error * X
+    addss   xmm1, xmm7              ; W = W + Delta_W
+    ; --- siguiente ejemplo ---
+    inc     rcx
+    cmp     rcx, N_DATOS
+    jl      .bucle
+\end{lstlisting}
+\end{bloque}
+
+Cada iteración recorre uno de los cinco ejemplos $X \in \{0,1,2,3,4\}$. Al
+terminar la época se divide la suma de errores al cuadrado entre 5 con
+\texttt{divss} para obtener el MSE (Ecuación~\ref{eq:mse}).
+
+\subsubsection{Decodificación IEEE 754 (ieee754.asm).}
+
+\begin{bloque}
+\begin{lstlisting}[caption={Extracción de signo exponente y mantisa (ieee754.asm)}, label=lst:ieee]
+decodificar_ieee:
+    movd    eax, xmm0               ; copiar los 32 bits del flotante
+    mov     ebx, eax
+    shr     ebx, 31
+    and     ebx, 1                  ; signo
+    mov     ecx, eax
+    shr     ecx, 23
+    and     ecx, 0xFF               ; exponente
+    mov     edx, eax
+    and     edx, 0x7FFFFF           ; mantisa
+    ret
+\end{lstlisting}
+\end{bloque}
+
+Luego, \texttt{imprimir\_bits} recorre cada campo del bit más significativo al
+menos significativo con \texttt{shr} y \texttt{and 1}, y lo imprime entre
+códigos de escape ANSI: azul para el signo, rojo para el exponente y verde
+para la mantisa (los mismos colores de la Figura~\ref{fig:ieee754}).
+
+\subsubsection{Medición de Ciclos y Llamadas al Sistema (sistema.asm).}
+
+\begin{bloque}
+\begin{lstlisting}[caption={Lectura del contador de ciclos y del reloj (sistema.asm)}, label=lst:rdtsc]
+leer_ciclos:
+    push    rdx
+    rdtsc
+    shl     rdx, 32
+    or      rax, rdx
+    pop     rdx
+    ret
+
+leer_ns:
+    mov     eax, SYS_CLOCK_GETTIME
+    mov     edi, CLOCK_MONOTONIC
+    lea     rsi, [tiempo]
+    syscall
+    mov     rax, [tiempo]
+    imul    rax, rax, 1000000000
+    add     rax, [tiempo + 8]
+\end{lstlisting}
+\end{bloque}
+
+\subsubsection{Interfaz en Consola.}
+
+El Código~\ref{lst:consola} reproduce la salida real del modo consola en la
+época 3 (sin los colores ANSI).
+
+\begin{bloque}
+\begin{lstlisting}[style=consolestyle, caption={Salida real de la consola de DeepAsm 64 en la época 3}, label=lst:consola]
+======================================================================
+  DEEPASM 64 :: NEURONA ARTIFICIAL EN ENSAMBLADOR x86-64 (SSE)
+======================================================================
+ Funcion objetivo: Y = 2.500 * X + 1.000
+ [ EPOCA #3 ]
+  -> Peso W   (XMM1)        : 1.664255
+  -> Sesgo B  (XMM2)        : 0.604099
+  -> Error cuadratico medio : 9.389752388
+ [ REGISTROS XMM - FORMATO IEEE 754 (32 BITS) ]
+          S   EXPONENTE   MANTISA
+  XMM1 W: [0] [01111111] [10101010000011001010010]
+  XMM2 B: [0] [01111110] [00110101010011000110100]
+ [ COMPLEMENTO A 2 ]
+  -epoca en 16 bits: 1111111111111101
+ [ METRICAS RDTSC ]
+  -> Ciclos de entrenamiento: 756
+ [ ENTER = siguiente | r + ENTER = continuo | q + ENTER = salir ]
+\end{lstlisting}
+\end{bloque}
+
+\subsubsection{Salida JSON para la Web.}
+
+En modo JSON el motor escribe una línea por época. El Código~\ref{lst:json}
+muestra las dos primeras épocas reales para $Y = 2.5X + 1.0$.
+
+\begin{bloque}
+\begin{lstlisting}[style=bashstyle, caption={Salida real del modo JSON}, label=lst:json]
+$ ./deepasm64 json 2500 1000 10000 2
+{"epoca":1,"w":0.760912,"b":0.275676,"mse":39.293766022,
+ "bits_w":"00111111010000101100101100100000",
+ "bits_b":"00111110100011010010010101011001","ciclos":110}
+{"epoca":2,"w":1.292673,"b":0.468757,"mse":19.206539154,
+ "bits_w":"00111111101001010111011001001100",
+ "bits_b":"00111110111100000000000011101110","ciclos":42}
+{"fin":true,"epocas":2,"ciclos_total":152,"ns_total":23767}
+\end{lstlisting}
+\end{bloque}

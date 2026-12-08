@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" width="1520" height="600">
+  <defs><clipPath id="disco"><circle cx="150" cy="150" r="118"/></clipPath></defs>
+  <!-- disco azul -->
+  <circle cx="150" cy="150" r="118" fill="#01216d"/>
+  <!-- mango de la lupa (blanco), recortado al disco -->
+  <polygon clip-path="url(#disco)" points="80,180 106,184 96,282 68,279" fill="#ffffff"/>
+  <!-- lente de la lupa -->
+  <circle cx="104" cy="122" r="72" fill="#ffffff"/>
+  <!-- letra i -->
+  <text x="103" y="166" text-anchor="middle" font-family="TermesBI, 'TeX Gyre Termes', serif" font-style="italic" font-weight="700" font-size="128" fill="#01216d">i</text>
+  <!-- nombre -->
+  <g font-family="HerosCn, 'TeX Gyre Heros Cn', 'Arial Narrow', sans-serif" font-weight="700" fill="#1d47a0" font-size="70" letter-spacing="0.5">
+    <text x="296" y="112">INSTITUTO DE</text>
+    <text x="296" y="182">INVESTIGACIÓN</text>
+    <text x="296" y="252">FICCT - UAGRM</text>
+  </g>
+</svg>

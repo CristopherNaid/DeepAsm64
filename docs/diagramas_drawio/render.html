@@ -1,0 +1,121 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  body { margin: 0; background: #ffffff; }
+  #lienzo { position: absolute; left: 0; top: 0; overflow: hidden; background: #ffffff; }
+</style>
+<script>
+  window.mxBasePath = "node_modules/mxgraph/javascript/src";
+  window.mxLoadResources = false;
+  window.mxLoadStylesheet = false;
+</script>
+<script src="node_modules/mxgraph/javascript/mxClient.js"></script>
+</head><body>
+<div id="lienzo"></div>
+<script>
+// ---------- figuras de draw.io que no vienen en mxGraph ----------
+function Vacia() { mxShape.call(this); }
+mxUtils.extend(Vacia, mxShape);
+Vacia.prototype.paintVertexShape = function () {};
+mxCellRenderer.registerShape("partialRectangle", Vacia);
+
+function FilaTabla() { mxShape.call(this); }
+mxUtils.extend(FilaTabla, mxShape);
+FilaTabla.prototype.paintVertexShape = function (c, x, y, w, h) {
+  c.setFillColor("#ffffff"); c.rect(x, y, w, h); c.fill();
+  c.setStrokeColor("#e0e0e0"); c.setStrokeWidth(1);
+  c.begin(); c.moveTo(x, y + h); c.lineTo(x + w, y + h); c.stroke();
+};
+mxCellRenderer.registerShape("tableRow", FilaTabla);
+mxCellRenderer.registerShape("table", mxSwimlane);
+
+function Actor() { mxShape.call(this); }
+mxUtils.extend(Actor, mxShape);
+Actor.prototype.paintVertexShape = function (c, x, y, w, h) {
+  c.setFillColor("#ffffff");
+  c.ellipse(x + w / 4, y, w / 2, h / 4); c.fillAndStroke();
+  c.begin();
+  c.moveTo(x + w / 2, y + h / 4); c.lineTo(x + w / 2, y + 2 * h / 3);
+  c.moveTo(x, y + h / 3); c.lineTo(x + w, y + h / 3);
+  c.moveTo(x + w / 2, y + 2 * h / 3); c.lineTo(x, y + h);
+  c.moveTo(x + w / 2, y + 2 * h / 3); c.lineTo(x + w, y + h);
+  c.stroke();
+};
+mxCellRenderer.registerShape("umlActor", Actor);
+
+function Cubo() { mxShape.call(this); }
+mxUtils.extend(Cubo, mxShape);
+Cubo.prototype.paintVertexShape = function (c, x, y, w, h) {
+  var s = 14;
+  c.begin(); c.moveTo(x, y + s); c.lineTo(x + s, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h - s);
+  c.lineTo(x + w - s, y + h); c.lineTo(x, y + h); c.close(); c.fillAndStroke();
+  c.setFillColor("rgba(0,0,0,0.06)");
+  c.begin(); c.moveTo(x, y + s); c.lineTo(x + s, y); c.lineTo(x + w, y); c.lineTo(x + w - s, y + s); c.close(); c.fillAndStroke();
+  c.begin(); c.moveTo(x + w - s, y + s); c.lineTo(x + w, y); c.lineTo(x + w, y + h - s); c.lineTo(x + w - s, y + h); c.close(); c.fillAndStroke();
+};
+mxCellRenderer.registerShape("cube", Cubo);
+
+function Paralelogramo() { mxShape.call(this); }
+mxUtils.extend(Paralelogramo, mxShape);
+Paralelogramo.prototype.paintVertexShape = function (c, x, y, w, h) {
+  var s = 20;
+  c.begin(); c.moveTo(x + s, y); c.lineTo(x + w, y); c.lineTo(x + w - s, y + h); c.lineTo(x, y + h); c.close();
+  c.fillAndStroke();
+};
+mxCellRenderer.registerShape("parallelogram", Paralelogramo);
+function Proceso() { mxShape.call(this); }
+mxUtils.extend(Proceso, mxShape);
+Proceso.prototype.paintVertexShape = function (c, x, y, w, h) {
+  var d = Math.min(w * 0.08, 18);
+  c.rect(x, y, w, h); c.fillAndStroke();
+  c.begin(); c.moveTo(x + d, y); c.lineTo(x + d, y + h); c.moveTo(x + w - d, y); c.lineTo(x + w - d, y + h); c.stroke();
+};
+mxCellRenderer.registerShape("process", Proceso);
+
+// perimetro: las flechas terminan en el borde de la figura, no en su centro
+mxStyleRegistry.putValue("parallelogramPerimeter", mxPerimeter.RectanglePerimeter);
+mxStyleRegistry.putValue("rectanglePerimeter", mxPerimeter.RectanglePerimeter);
+mxStyleRegistry.putValue("ellipsePerimeter", mxPerimeter.EllipsePerimeter);
+mxStyleRegistry.putValue("rhombusPerimeter", mxPerimeter.RhombusPerimeter);
+
+// ---------- dibujar un archivo .drawio ----------
+window.dibujar = function (xmlTexto) {
+  var lienzo = document.getElementById("lienzo");
+  lienzo.innerHTML = "";
+  lienzo.style.width = "4000px"; lienzo.style.height = "4000px";
+  var grafo = new mxGraph(lienzo);
+  grafo.setHtmlLabels(true);
+  grafo.foldingEnabled = false;
+  grafo.setEnabled(false);
+  var hoja = grafo.getStylesheet();
+  var v = hoja.getDefaultVertexStyle();
+  v[mxConstants.STYLE_FILLCOLOR] = "#ffffff";
+  v[mxConstants.STYLE_STROKECOLOR] = "#000000";
+  v[mxConstants.STYLE_FONTCOLOR] = "#111111";
+  v[mxConstants.STYLE_FONTFAMILY] = "Helvetica";
+  v[mxConstants.STYLE_FONTSIZE] = 12;
+  v[mxConstants.STYLE_PERIMETER] = mxPerimeter.RectanglePerimeter;
+  var e = hoja.getDefaultEdgeStyle();
+  e[mxConstants.STYLE_STROKECOLOR] = "#333333";
+  e[mxConstants.STYLE_FONTCOLOR] = "#111111";
+  e[mxConstants.STYLE_FONTFAMILY] = "Helvetica";
+  hoja.putCellStyle("text", { fillColor: "none", strokeColor: "none" });
+  hoja.putCellStyle("swimlane", { shape: "swimlane", startSize: 23, fontStyle: 1, verticalAlign: "top" });
+  hoja.putCellStyle("ellipse", { shape: "ellipse", perimeter: mxPerimeter.EllipsePerimeter });
+  hoja.putCellStyle("rhombus", { shape: "rhombus", perimeter: mxPerimeter.RhombusPerimeter });
+  hoja.putCellStyle("line", { shape: "line" });
+
+  var doc = mxUtils.parseXml(xmlTexto);
+  var modeloXml = doc.getElementsByTagName("mxGraphModel")[0];
+  var codec = new mxCodec(modeloXml.ownerDocument);
+  codec.decode(modeloXml, grafo.getModel());
+
+  var b = grafo.getGraphBounds();
+  var m = 24;
+  grafo.view.setTranslate(-b.x + m, -b.y + m);
+  var ancho = Math.ceil(b.width + 2 * m + 4), alto = Math.ceil(b.height + 2 * m + 4);
+  lienzo.style.width = ancho + "px"; lienzo.style.height = alto + "px";
+  return { ancho: ancho, alto: alto };
+};
+</script>
+</body></html>

@@ -1,0 +1,14 @@
+{
+  "name": "deepasm64-puente",
+  "version": "1.0.0",
+  "description": "Servidor puente entre la web y el motor NASM de DeepAsm 64",
+  "main": "servidor.js",
+  "scripts": {
+    "start": "node servidor.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0"
+  }
+}

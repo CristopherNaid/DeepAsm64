@@ -1,0 +1,912 @@
+% ============================================================
+\section{PLATAFORMA WEB Y ARQUITECTURA EN LA NUBE.}
+% ============================================================
+
+La consola es ideal para la demostración en vivo, pero queda limitada a una
+sola computadora. Para que el jurado y el público puedan interactuar con la
+neurona desde su propio celular, DeepAsm~64 se complementa con una plataforma
+web. El principio de diseño es que \textbf{el cálculo de la IA siempre lo
+hace el binario en Ensamblador}: la web solo envía los parámetros y dibuja
+los resultados.
+
+\subsection{Arquitectura en Tres Capas.}
+
+El sistema sigue una \textbf{arquitectura en tres capas}, en la que cada
+capa solo se comunica con la inmediata y tiene una responsabilidad única:
+
+\begin{itemize}
+    \item \textbf{Capa de presentación} (Vercel): la página Next.js
+    responsive que ve el usuario, con sus cuatro secciones y componentes
+    reutilizables.
+    \item \textbf{Capa de lógica de negocio} (Vercel y AWS EC2): las rutas API
+    que protegen la clave, el servidor puente que valida y ejecuta, y el
+    motor NASM que realiza todo el cálculo de la IA.
+    \item \textbf{Capa de datos} (Supabase): las tablas de historial y sus
+    políticas de seguridad.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\textwidth]{diagramas/arquitectura_3capas.png}
+\caption{Arquitectura en tres capas de DeepAsm 64 (elaborado en draw.io).}
+\label{fig:arquitectura_nube}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Componentes de la plataforma y responsable de cada uno}
+\label{tab:componentes}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.2\textwidth}|>{\raggedright\arraybackslash}p{0.2\textwidth}|>{\raggedright\arraybackslash}p{0.33\textwidth}|>{\raggedright\arraybackslash}p{0.15\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Componente} & \textbf{Tecnología} & \textbf{Función} & \textbf{Dónde corre} \\
+\hline
+Motor & NASM x86-64 & Entrena la neurona y mide ciclos. & AWS EC2 \\ \hline
+Servidor puente & Node.js, Express & Valida pedidos, ejecuta el motor y guarda resultados. & AWS EC2 \\ \hline
+Página web & Next.js, React, CSS & Interfaz responsive, gráficas y laboratorio IEEE~754. & Vercel \\ \hline
+Base de datos & Supabase (PostgreSQL) & Historial de entrenamientos y benchmarks. & Supabase \\ \hline
+Repositorio & Git, GitHub & Código fuente y despliegue automático. & GitHub \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Diagramas de Diseño del Sistema.}
+
+Todos los diagramas se elaboraron en \textbf{draw.io} y sus archivos fuente
+(\texttt{.drawio}) se entregan junto con el documento, de modo que pueden
+abrirse y editarse en \url{https://app.diagrams.net}.
+
+\subsubsection{Diagrama de Casos de Uso.}
+
+Se identifican dos actores: el \textbf{jurado o visitante}, que usa la página
+desde su celular, y el \textbf{expositor del equipo}, que además realiza la
+demostración en consola.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{diagramas/casos_uso.png}
+\caption{Diagrama de casos de uso de DeepAsm 64.}
+\label{fig:casos_uso}
+\end{figure}
+
+\subsubsection{Diagrama de Clases de la Plataforma.}
+
+La Figura~\ref{fig:clases_plataforma} muestra las clases de la plataforma:
+los componentes React de la página (unidos a \texttt{Inicio} por
+composición), las utilidades, las rutas API, el servidor puente y las
+estructuras de datos que se guardan o se transmiten.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{diagramas/clases_plataforma.png}
+\caption{Diagrama de clases de la plataforma web, el servidor puente y los datos.}
+\label{fig:clases_plataforma}
+\end{figure}
+
+\subsubsection{Diagrama de Secuencia: Entrenar desde el Celular.}
+
+El diagrama de secuencia (Figura~\ref{fig:secuencia}, en página
+horizontal) muestra el orden de los mensajes entre los seis participantes
+cuando se entrena la neurona desde el celular.
+
+
+\subsubsection{Modelo de Datos para Guardar los Resultados.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{diagramas/modelo_datos.png}
+\caption{Modelo de datos en Supabase: tablas, tipos y quién escribe o lee cada una.}
+\label{fig:modelo_datos}
+\end{figure}
+
+\subsubsection{Diagrama de Despliegue.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{diagramas/despliegue.png}
+\caption{Diagrama de despliegue: dónde corre cada componente y cómo se comunican.}
+\label{fig:despliegue}
+\end{figure}
+
+\subsection{Recorrido de una Petición.}
+
+Cuando una persona presiona \textit{Entrenar en ensamblador} en su celular
+ocurre lo siguiente, tal como muestra el diagrama de secuencia
+(Figura~\ref{fig:secuencia}):
+
+\begin{enumerate}[leftmargin=*]
+    \item La página envía $m$, $b$, $\alpha$ y el número de épocas a la ruta
+    \texttt{/api/entrenar} de Vercel.
+    \item Esa ruta, que se ejecuta en el servidor de Vercel, reenvía el pedido
+    al servidor puente de AWS agregando la clave secreta \texttt{MOTOR\_TOKEN}.
+    El navegador nunca ve esa clave.
+    \item El puente verifica la clave, limita los valores a rangos seguros y
+    ejecuta \texttt{./deepasm64 json M B ALFA EPOCAS}.
+    \item El motor en Ensamblador entrena y escribe una línea JSON por época.
+    \item El puente reúne las líneas, guarda el resumen en Supabase y responde
+    a Vercel, que a su vez responde al celular.
+    \item La página reproduce las épocas: muestra los bits de XMM1 y XMM2
+    resaltando los que cambian, y dibuja las gráficas de $W$, $B$ y el MSE.
+\end{enumerate}
+
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth,height=0.82\textheight,keepaspectratio]{diagramas/secuencia_entrenar.png}
+\caption{Diagrama de secuencia de un entrenamiento solicitado desde el celular.}
+\label{fig:secuencia}
+\end{figure}
+\end{landscape}
+
+\subsection{Servidor Puente (Node.js en AWS EC2).}
+
+El puente expone tres rutas: \texttt{GET /salud} para comprobar que está
+activo, \texttt{POST /entrenar} y \texttt{POST /bench}. El Código~\ref{lst:puente}
+muestra cómo protege el acceso y cómo ejecuta el binario.
+
+\begin{bloque}
+\begin{lstlisting}[style=jsstyle, caption={Verificación de la clave y ejecución del motor (puente/servidor.js)}, label=lst:puente]
+function verificarToken(req, res, next) {
+  if (!TOKEN) return res.status(500).json({ error: "TOKEN_PUENTE no configurado en el servidor" });
+  if (req.get("authorization") !== `Bearer ${TOKEN}`) {
+    return res.status(401).json({ error: "No autorizado" });
+  }
+  next();
+}
+
+function ejecutarMotor(args) {
+  return new Promise((resolve, reject) => {
+    execFile(MOTOR, args, { timeout: 10000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => {
+      if (err) return reject(err);
+      const lineas = stdout
+        .split("\n")
+        .filter((l) => l.trim().length > 0)
+        .map((l) => JSON.parse(l));
+      resolve(lineas);
+    });
+  });
+}
+\end{lstlisting}
+\end{bloque}
+
+Además, el puente admite como máximo tres ejecuciones simultáneas (responde
+\texttt{429} si está ocupado), corta cualquier ejecución que dure más de 10
+segundos y usa \texttt{execFile}, que no pasa por una terminal, de modo que
+los parámetros no pueden inyectar comandos.
+
+\subsection{Base de Datos (Supabase).}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Columnas de la tabla \texttt{entrenamientos}}
+\label{tab:bd}
+\small
+\begin{tabular}{|>{\ttfamily}p{0.2\textwidth}|>{\ttfamily}p{0.2\textwidth}|>{\raggedright\arraybackslash}p{0.48\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{\normalfont Columna} & \textbf{\normalfont Tipo} & \textbf{Contenido} \\
+\hline
+id & bigint & Identificador automático. \\ \hline
+creado\_en & timestamptz & Fecha y hora del entrenamiento. \\ \hline
+m, b & real & Función objetivo $Y = mX + b$. \\ \hline
+alfa, epocas & real, integer & Tasa de aprendizaje y número de épocas. \\ \hline
+w\_final, b\_final & real & Parámetros aprendidos (XMM1 y XMM2). \\ \hline
+mse\_final & double precision & Error cuadrático medio final. \\ \hline
+ciclos\_total & bigint & Ciclos medidos con RDTSC. \\ \hline
+ns\_total & bigint & Tiempo total en nanosegundos. \\ \hline
+\end{tabular}
+\end{table}
+
+La tabla \texttt{benchmarks} guarda las épocas, iteraciones, ciclos y
+nanosegundos de cada medición de velocidad. Ambas tablas tienen activada la
+seguridad a nivel de filas (Código~\ref{lst:rls}).
+
+\begin{bloque}
+\begin{lstlisting}[style=jsstyle, caption={Seguridad a nivel de filas (supabase/esquema.sql)}, label=lst:rls]
+alter table public.entrenamientos enable row level security;
+alter table public.benchmarks     enable row level security;
+
+create policy "lectura publica entrenamientos"
+  on public.entrenamientos for select to anon, authenticated using (true);
+create policy "lectura publica benchmarks"
+  on public.benchmarks for select to anon, authenticated using (true);
+\end{lstlisting}
+\end{bloque}
+
+Con estas políticas, la web (clave \textit{anon}) solo puede leer. Únicamente
+el puente de AWS, con la clave \textit{service\_role}, puede escribir.
+
+\subsection{Página Web Responsive.}
+
+El diseño se adapta al tamaño de la pantalla con CSS Grid y consultas
+\texttt{@media}: en el celular el registro de 32 bits se divide en dos filas
+de 16 y el visor aparece antes que los controles; en la computadora los
+controles quedan fijos a la izquierda y el registro ocupa una sola fila de 32
+celdas. Los botones tienen al menos 44 píxeles de alto para poder tocarlos
+con el dedo. Los colores de los bits son los mismos de la consola: azul para
+el signo, rojo para el exponente y verde para la mantisa.
+
+La página lleva en su encabezado el escudo de la FICCT y usa la paleta
+institucional de la facultad (azul marino y rojo). Tiene cinco secciones
+accesibles desde pestañas con íconos:
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Secciones de la página web}
+\label{tab:secciones_web}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.2\textwidth}|>{\raggedright\arraybackslash}p{0.7\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Sección} & \textbf{Qué permite hacer} \\
+\hline
+Entrenar & Elegir $m$, $b$, $\alpha$ y épocas; ver los 32 bits de XMM1 y XMM2 con los bits que cambian resaltados; reproducir, pausar y recorrer las épocas; gráficas de $W$, $B$ y MSE. \\ \hline
+IEEE 754 & Escribir un número o tocar cualquier bit del registro para invertirlo y ver al instante el valor decimal, el desglose de signo, exponente y mantisa, y el valor hexadecimal. \\ \hline
+Velocidad & Ejecutar 10\,000, 100\,000 o 1\,000\,000 de épocas y ver ciclos, tiempo, ciclos por iteración e iteraciones por segundo, con una gráfica de barras que compara las mediciones. \\ \hline
+Prueba de escritorio & Escribir un ejercicio en NASM x86-64, ejecutarlo paso a paso y obtener la hoja del examen llena (memoria y registros) en PDF generado con \LaTeX{}. \\ \hline
+Historial & Consultar en Supabase los últimos entrenamientos y mediciones. \\ \hline
+Proyecto & Ver los diagramas de arquitectura, de flujo y de clases, y los datos del equipo con sus ORCID. \\ \hline
+\end{tabular}
+\end{table}
+
+
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Librerías utilizadas en la página web}
+\label{tab:librerias}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.22\textwidth}|>{\centering\arraybackslash}p{0.12\textwidth}|>{\raggedright\arraybackslash}p{0.54\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Librería} & \textbf{Versión} & \textbf{Uso} \\
+\hline
+Next.js & 15 & Estructura de la página y rutas API del servidor. \\ \hline
+React & 19 & Componentes y estado de la interfaz. \\ \hline
+Recharts & 2.15 & Gráficas interactivas: al pasar el dedo o el mouse muestran el valor exacto de cada época. \\ \hline
+Framer Motion & 12 & Animación de los bits que cambian, transiciones entre pestañas y barra de avance. \\ \hline
+Lucide React & 0.460 & Íconos de las pestañas y botones. \\ \hline
+Supabase JS & 2 & Lectura del historial con la clave pública. \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.31\textwidth]{capturas/movil_entrenar.png}\hfill
+\includegraphics[width=0.31\textwidth]{capturas/movil_ieee.png}\hfill
+\includegraphics[width=0.31\textwidth]{capturas/movil_velocidad.png}
+\caption{La web en un celular: entrenamiento en la época 85 (izquierda), laboratorio IEEE~754 con el valor $\pi$ (centro) y medición de velocidad con tres cantidades de épocas (derecha).}
+\label{fig:web_movil}
+\end{figure}
+
+En la pantalla de entrenamiento (izquierda) se ve el aprendizaje en curso: en la época 85 el peso
+ya vale $W = 2.508$ y el sesgo $B = 0.976$, cerca de los valores objetivo $2.5$ y $1.0$, con un
+error de $2.07 \times 10^{-4}$. Los bits con borde amarillo son los que cambiaron respecto a la
+época anterior; casi todos pertenecen a la mantisa, porque al acercarse al resultado el número ya
+no cambia de magnitud (el exponente queda fijo) y solo se ajustan sus cifras. En el laboratorio
+IEEE~754 (centro), $\pi$ se guarda como \texttt{0x40490FD0}: signo 0, exponente $128 - 127 = 1$ y
+mantisa $1.5707951$, es decir $\pi \approx 1.5707951 \times 2^{1}$; el último dígito difiere de
+$\pi$ porque 32 bits solo alcanzan para unos siete decimales. En la medición (derecha), cinco
+millones de iteraciones tardan unos 36 ms, alrededor de 15 ciclos por iteración.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{capturas/escritorio_entrenar.png}
+\caption{La web en una computadora: encabezado institucional, controles a la izquierda y, a la derecha, los registros XMM1 y XMM2 con las gráficas interactivas.}
+\label{fig:web_escritorio}
+\end{figure}
+
+En la computadora el diseño pasa a dos columnas: los controles quedan fijos a la izquierda y los
+registros y gráficas ocupan el resto. Al pasar el mouse sobre la gráfica aparece el valor exacto de
+$W$, $B$ y MSE en esa época. El mismo código produce las dos versiones; solo cambian las reglas de
+CSS según el ancho de la pantalla.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[c]{0.66\textwidth}\centering
+\includegraphics[width=\linewidth]{capturas/escritorio_proyecto.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.3\textwidth}\centering
+\includegraphics[width=\linewidth]{capturas/movil_proyecto.png}
+\end{minipage}
+\caption{Sección \textit{Proyecto}: visor de los diagramas de draw.io (aquí el mapa de memoria) en la computadora y lista de diagramas en el celular.}
+\label{fig:web_proyecto}
+\end{figure}
+
+\subsubsection{Prueba de Escritorio Automática.}\label{sec:prueba_web}
+
+La pestaña \textit{Prueba de escritorio} convierte la página en una ayuda para estudiar
+la materia. El estudiante escribe sus datos (nombre, registro, grupo, carrera y docente)
+y un ejercicio en ensamblador; el archivo \texttt{web/lib/simulador.mjs} lo ensambla y lo
+ejecuta instrucción por instrucción dentro del navegador, igual que se haría a mano en
+el examen:
+
+\begin{itemize}[leftmargin=*]
+\item Las variables de \texttt{section .data} se colocan byte por byte desde la dirección \texttt{0x403010}
+y las reservas de \texttt{section .bss} desde \texttt{0x407030} (64 bits en la hoja),
+en orden \textit{little endian}, tal como lo hace el enlazador de Linux.
+\item Cada vez que un registro de la hoja (RAX, RBX, RCX, RDX y R8 a R15) recibe un valor nuevo,
+se anota en la siguiente casilla de su columna, en hexadecimal de 64 bits.
+\item Un dato de memoria que cambia aparece tachado con el valor nuevo en rojo; un byte
+reservado que se escribe aparece en rojo.
+\item La hoja se arma solo con lo que existe: tiene tantas filas como bytes se declararon en
+\texttt{.data} y \texttt{.bss} y tantas columnas como registros modificó el programa. Si usa
+RSI, RDI o RBP se agregan columnas; si no usa R10 a R15, no se imprimen. Cuando los datos no
+caben en una hoja, continúan en la siguiente.
+\item Acepta la sintaxis de clase: \texttt{segment .data}, \texttt{global main}, números con
+signo y sufijo (\texttt{-07FH}, \texttt{+0B1111\_1111}), cadenas, reales en \texttt{DD}/\texttt{DQ} y las
+instrucciones SSE del motor (\texttt{movss}, \texttt{addss}, \texttt{mulss}, \texttt{divss}, \texttt{xorps},
+\texttt{cvtsi2ss}, \texttt{comiss}); los registros XMM se agregan como columnas con su valor IEEE~754.
+\item Se calculan las banderas ZF, SF, CF y OF para resolver los saltos condicionales.
+\end{itemize}
+
+El botón \textit{Descargar PDF} envía el código al servidor puente en AWS, que lo vuelve a
+simular, arma un documento \LaTeX{} y lo compila con \texttt{pdflatex}. El PDF tiene el mismo
+orden de la hoja de examen: primero la carátula con los datos del alumno, luego la hoja
+de memoria (Figura~\ref{fig:hoja_memoria_motor}), luego la hoja de registros en horizontal
+(Figura~\ref{fig:hoja_registros_motor}) y al final un anexo con el código y la tabla de cada paso.
+Si el servidor no está disponible, el botón \textit{Descargar .tex} entrega el código
+\LaTeX{} para compilarlo en Overleaf.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{capturas/prueba_escritorio_recorte.png}
+\caption{Pestaña \textit{Prueba de escritorio}: datos de la carátula, editor de código y vista previa de la hoja de memoria.}
+\label{fig:web_prueba}
+\end{figure}
+
+El algoritmo del simulador se resume en la Figura~\ref{fig:flujo_simulador}. Primero se
+\textit{ensambla}: cada línea se clasifica según la sección en la que está; los datos se convierten
+a bytes con su dirección, las reservas se llenan con ceros y las instrucciones se guardan junto con
+sus etiquetas. Luego se \textit{ejecuta}: el contador de programa empieza en \texttt{\_start} o
+\texttt{main} y, en cada paso, se leen los operandos, se ejecuta la instrucción, se actualizan las
+banderas y se anota en la traza cada registro o byte que cambió. Al llegar a \texttt{syscall} con
+RAX = 60 o al \texttt{ret} final, las hojas se arman solo con lo anotado.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{diagramas/flujo_simulador.png}
+\caption{Algoritmo de la prueba de escritorio automática (\texttt{simulador.mjs}), elaborado en draw.io.}
+\label{fig:flujo_simulador}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.31\textwidth]{capturas/movil_prueba.png}\hfill
+\includegraphics[width=0.31\textwidth]{capturas/movil_prueba_memoria.png}\hfill
+\includegraphics[width=0.31\textwidth]{capturas/movil_prueba_registros.png}
+\caption{Prueba de escritorio en el celular: datos de la carátula (izquierda), hoja de memoria (centro) y hoja de registros con las columnas XMM (derecha).}
+\label{fig:movil_prueba}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.49\textwidth}\centering
+\includegraphics[width=\linewidth]{capturas/escritorio_prueba_registros.png}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}\centering
+\includegraphics[width=\linewidth]{capturas/escritorio_prueba_pasos.png}
+\end{minipage}
+\caption{Vista previa en la computadora: hoja de registros al final de la ejecución (izquierda) y lista de pasos detenida en el paso 20 (derecha).}
+\label{fig:escritorio_prueba}
+\end{figure}
+
+La barra deslizante permite retroceder la ejecución: al moverla, la hoja de memoria y la de
+registros se muestran tal como estaban en ese paso, y el último valor escrito se resalta en
+amarillo. Así el estudiante puede comparar su propia prueba de escritorio paso a paso, igual que en
+la Figura~\ref{fig:escritorio_prueba}. El ejercicio que viene cargado por defecto es el propio
+código del motor; su prueba de escritorio completa, con la hoja de memoria y la hoja de registros,
+se explica en la Sección~\ref{sec:memoria_motor}.
+
+
+\subsection{Medidas de Seguridad.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Medidas de seguridad de la plataforma}
+\label{tab:seguridad}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.3\textwidth}|>{\raggedright\arraybackslash}p{0.6\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Riesgo} & \textbf{Medida aplicada} \\
+\hline
+Uso del motor por terceros & El puente exige la clave \texttt{TOKEN\_PUENTE}; solo Vercel la conoce. \\ \hline
+Parámetros fuera de rango & Se limitan en el puente y otra vez dentro del motor (rutina \texttt{limitar}). \\ \hline
+Saturación del servidor & Máximo 3 ejecuciones simultáneas y 10 segundos por ejecución. \\ \hline
+Inyección de comandos & Se usa \texttt{execFile} con argumentos numéricos, sin terminal. \\ \hline
+Escritura en la base de datos & RLS: la clave pública solo lee; la clave secreta vive solo en AWS. \\ \hline
+Filtración de claves & Archivos \texttt{.env} y \texttt{.pem} excluidos en \texttt{.gitignore}. \\ \hline
+Costos inesperados en AWS & Alerta de presupuesto \textit{Zero spend budget}. \\ \hline
+\end{tabular}
+\end{table}
+
+% ============================================================
+\section{APLICACIÓN: CONSULTA DEL ESTATUTO ORGÁNICO Y DEL REGLAMENTO DE DEBATES.}\label{sec:normativa}
+% ============================================================
+
+El mismo motor que entrena la neurona se aplicó a un problema real de la
+comunidad universitaria: \textbf{buscar en la normativa de la UAGRM}. Un
+estudiante, delegado o docente escribe una pregunta en lenguaje natural
+(por ejemplo, \emph{``¿Cuánto tiempo tiene un consejero para hacer uso de la
+palabra?''}) y el sistema devuelve los artículos que la responden. Si la
+computadora tiene un modelo de lenguaje local (Ollama), este redacta además una
+respuesta corta \textbf{citando el documento y el número de artículo}.
+
+\subsection{Documentos Incorporados.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Normativa cargada en la aplicación}
+\label{tab:normas}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.42\textwidth}|>{\centering\arraybackslash}p{0.13\textwidth}|>{\centering\arraybackslash}p{0.13\textwidth}|>{\centering\arraybackslash}p{0.17\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Documento} & \textbf{Páginas} & \textbf{Artículos} & \textbf{Pasajes} \\
+\hline
+Estatuto Orgánico de la UAGRM & 126 & 246 & 349 \\ \hline
+Reglamento General y de Debates del ICU & 22 & 115 & 125 \\ \hline
+\textbf{Total} & \textbf{148} & \textbf{361} & \textbf{474} \\ \hline
+\end{tabular}
+\end{table}
+
+El programa \texttt{normas/parsear.py} extrae el texto de los PDF y lo separa
+en artículos, conservando el título, capítulo y sección de cada uno. Los
+artículos largos (el Artículo~4 del Estatuto tiene más de mil palabras) se
+dividen en \emph{pasajes} de 110 palabras que se solapan, para que una idea no
+quede diluida dentro de un texto extenso.
+
+\subsection{Representación Vectorial (BM25).}
+
+Cada pasaje se convierte en un vector de $D = 2\,308$ números reales de
+32~bits: una posición por cada raíz de palabra del vocabulario (por ejemplo,
+\emph{consejero}, \emph{consejeros} y \emph{delegados} comparten la misma
+posición). El valor de cada posición es el peso BM25 de esa palabra en el
+pasaje:
+
+\begin{equation}
+w_{t,p} = \mathrm{idf}(t)\cdot\frac{f_{t,p}\,(k_1+1)}{f_{t,p}+k_1\left(1-b+b\,\frac{|p|}{\overline{|p|}}\right)},
+\qquad \mathrm{idf}(t)=\ln\!\left(1+\frac{N-n_t+0.5}{n_t+0.5}\right)
+\end{equation}
+
+\noindent donde $f_{t,p}$ es la frecuencia de la palabra $t$ en el pasaje $p$,
+$n_t$ el número de pasajes que la contienen, $N = 474$, $k_1 = 1.2$ y
+$b = 0.6$. La pregunta se convierte en un vector del mismo tamaño con un 1 en
+cada palabra que aparece. Así, el \textbf{producto punto} pregunta$\cdot$pasaje
+es exactamente el puntaje BM25 del pasaje.
+
+\subsection{Producto Punto con SIMD Empaquetado.}
+
+El cálculo lo hace el módulo \texttt{motor/consulta.asm}. A diferencia del
+entrenamiento, que usa instrucciones escalares (\texttt{mulss},
+\texttt{addss}), aquí se usan las \textbf{empaquetadas}: \texttt{mulps} y
+\texttt{addps} multiplican y suman \textbf{4 reales a la vez} dentro de un
+registro XMM de 128~bits. La matriz se guarda alineada a 16~bytes para poder
+leerla con \texttt{movaps}.
+
+\begin{bloque}
+\begin{lstlisting}[caption={Producto punto SIMD de la pregunta con cada pasaje (consulta.asm)}, label=lst:simd]
+.pasaje:
+    xorps   xmm0, xmm0              ; 4 sumas parciales = 0
+    lea     rdi, [pregunta]
+    mov     rdx, [d_dim]
+    shr     rdx, 2                  ; D/4 bloques de 4 floats
+.bloque:
+    movaps  xmm1, [rsi]             ; 4 pesos del pasaje
+    mulps   xmm1, [rdi]             ; x 4 pesos de la pregunta
+    addps   xmm0, xmm1              ; acumula en 4 carriles
+    add     rsi, 16
+    add     rdi, 16
+    dec     rdx
+    jnz     .bloque
+    movaps  xmm1, xmm0              ; suma horizontal de los 4 carriles
+    movhlps xmm1, xmm0
+    addps   xmm0, xmm1
+    movaps  xmm1, xmm0
+    shufps  xmm1, xmm1, 0x55
+    addss   xmm0, xmm1              ; puntaje = a+b+c+d
+\end{lstlisting}
+\end{bloque}
+
+Después, el motor elige los 40 mejores pasajes comparando los puntajes con
+\texttt{comiss} y saltos sin signo (\texttt{jbe}), mide el tiempo con
+\texttt{RDTSC} y devuelve el resultado en JSON. Una segunda etapa liviana, en
+el servidor puente, agrupa los pasajes por artículo y premia los que nombran
+las palabras de la pregunta en su encabezado. Si la pregunta menciona un
+número (\emph{``artículo 38 del Estatuto''}), el artículo se entrega directo.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, font=\small,
+    caja/.style={draw, rounded corners=3pt, minimum height=1.05cm, text width=2.55cm, align=center, line width=0.8pt}]
+    \node[caja, fill=blue!8]   (p) at (0,0)    {Pregunta del usuario};
+    \node[caja, fill=gray!10]  (v) at (3.25,0) {Vector de la pregunta (Node.js)};
+    \node[caja, fill=green!12] (m) at (6.5,0)  {Motor NASM \texttt{mulps}/\texttt{addps}};
+    \node[caja, fill=orange!15](r) at (9.75,0) {Artículos con su puntaje};
+    \node[caja, fill=red!8]    (o) at (13,0)   {IA local (Ollama) cita artículos};
+    \foreach \a/\b in {p/v, v/m, m/r, r/o} \draw[-{Stealth}, line width=0.9pt] (\a) -- (\b);
+    \node[font=\scriptsize, text=gray] at (6.5,-0.9) {474 pasajes $\times$ 2\,308 reales};
+\end{tikzpicture}
+\caption{Flujo de una consulta normativa}
+\label{fig:flujo_normas}
+\end{figure}
+
+\subsection{Respuesta con IA Local y Monitor.}
+
+Para redactar la respuesta se usa \textbf{Ollama} con el modelo
+\texttt{qwen2.5:3b} (o \texttt{qwen2.5:1.5b} en computadoras con poca memoria),
+que corre en la misma computadora y sin internet. Al modelo solo se le
+entregan los artículos encontrados y se le indica que responda citándolos; si
+la respuesta no está en ellos, debe decirlo. De esta forma la IA no inventa
+normas.
+
+La pestaña \emph{Estatuto y Reglamento} de la página web incluye un
+\textbf{monitor} con el número de consultas, los ciclos de reloj promedio del
+motor, los artículos más consultados y las últimas preguntas. El puente expone
+estos datos en \texttt{GET /consulta/monitor} y guarda cada consulta en la tabla
+\texttt{consultas\_normativa} de Supabase. Si el servidor no responde, la
+misma búsqueda se hace en el navegador con el mismo algoritmo.
+
+\subsection{Resultados de la Consulta Normativa.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.25}
+\caption{Medición del motor de consulta (5 ejecuciones)}
+\label{tab:normas_bench}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.5\textwidth}|>{\raggedright\arraybackslash}p{0.38\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Medida} & \textbf{Valor} \\
+\hline
+Multiplicaciones por consulta & $474 \times 2\,308 = 1\,093\,992$ \\ \hline
+Instrucciones \texttt{mulps} por consulta & $273\,498$ (4 reales cada una) \\ \hline
+Ciclos de reloj por consulta (RDTSC) & entre 0.99 y 1.63 millones \\ \hline
+Ciclos por pasaje & entre 2\,083 y 3\,431 \\ \hline
+Tamaño del índice & 4.38~MB \\ \hline
+Acierto en el primer lugar (14 preguntas de prueba) & 8 de 14 \\ \hline
+Artículo correcto entre los 3 primeros & 12 de 14 \\ \hline
+\end{tabular}
+\end{table}
+
+En 12 de las 14 preguntas de prueba el artículo esperado aparece entre los tres
+primeros resultados; por eso a la IA se le entregan los tres o cuatro mejores
+artículos y no solo el primero. Las preguntas que fallaron usan palabras que
+no aparecen en el artículo buscado.
+
+% ============================================================
+\section{GUÍA DE IMPLEMENTACIÓN Y DESPLIEGUE PASO A PASO.}\label{sec:guia}
+% ============================================================
+
+Esta guía describe todo el proceso, desde una computadora sin herramientas
+hasta la página publicada. Los pasos deben seguirse en orden. La versión
+completa también está en el repositorio, en
+\texttt{docs/GUIA\_PASO\_A\_PASO.md}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm]
+    \foreach \i/\t/\c in {0/{Paso 1\\ Herramientas}/gray,
+                          1/{Paso 2\\ GitHub}/blue,
+                          2/{Paso 3\\ Supabase}/green,
+                          3/{Paso 4\\ AWS EC2}/orange,
+                          4/{Paso 5\\ Vercel}/purple,
+                          5/{Paso 6\\ Pruebas}/red} {
+        \node[nodo=\c, text width=1.85cm, minimum height=1.4cm, font=\footnotesize] (p\i) at (2.65*\i,0) {\t};
+    }
+    \foreach \i [evaluate=\i as \j using int(\i+1)] in {0,1,2,3,4} {
+        \draw[flecha] (p\i.east) -- (p\j.west);
+    }
+\end{tikzpicture}
+\caption{Orden de los pasos de implementación y despliegue.}
+\label{fig:pasos}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Responsables sugeridos para cada paso}
+\label{tab:responsables}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.38\textwidth}|>{\raggedright\arraybackslash}p{0.52\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Paso} & \textbf{Responsable} \\
+\hline
+1. Herramientas en cada computadora & Todos los integrantes \\ \hline
+2. Repositorio en GitHub & Angel Azurduy \\ \hline
+3. Base de datos en Supabase & Cristopher Carballo \\ \hline
+4. Servidor en AWS EC2 & Cristopher Carballo y Víctor Magne \\ \hline
+5. Página en Vercel & Cristopher Carballo \\ \hline
+6. Pruebas en el celular & Todos los integrantes \\ \hline
+Documentación (LaTeX y Word) & Ruth Esther Guzmán y José Rosa \\ \hline
+Exposición en la feria & Ruth Esther Guzmán \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Paso 1: Herramientas en la Computadora.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Herramientas que se instalan en cada computadora}
+\label{tab:herramientas}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.22\textwidth}|>{\raggedright\arraybackslash}p{0.36\textwidth}|>{\raggedright\arraybackslash}p{0.3\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Herramienta} & \textbf{Para qué sirve} & \textbf{Descarga} \\
+\hline
+Visual Studio Code & Editor de código. Extensiones: \textit{x86 and x86\_64 Assembly}, \textit{WSL}, \textit{Remote - SSH}. & \url{https://code.visualstudio.com} \\ \hline
+Git & Control de versiones. & \url{https://git-scm.com} \\ \hline
+Node.js (LTS) & Ejecutar el puente y la web. & \url{https://nodejs.org} \\ \hline
+WSL con Ubuntu & Linux dentro de Windows para compilar NASM. & \texttt{wsl -{}-install} \\ \hline
+NASM y binutils & Ensamblar y enlazar el motor. & \texttt{apt install nasm} \\ \hline
+\end{tabular}
+\end{table}
+
+En Windows, el motor se compila dentro de WSL porque usa llamadas al sistema
+de Linux. En PowerShell como administrador se ejecuta \texttt{wsl -{}-install},
+se reinicia la computadora, se crea el usuario de Ubuntu y luego:
+
+\begin{bloque}
+\begin{lstlisting}[style=bashstyle, caption={Instalación de NASM y prueba del motor}, label=lst:paso1]
+sudo apt update
+sudo apt install -y nasm build-essential git
+
+cd DeepAsm64/motor
+make            # ensambla con NASM y enlaza con ld
+./deepasm64     # modo consola: ENTER, r + ENTER (continuo), q (salir)
+make json       # 20 epocas en formato JSON
+make bench      # 100 000 epocas midiendo ciclos con RDTSC
+\end{lstlisting}
+\end{bloque}
+
+En una Mac con procesador Apple (ARM) el motor no corre localmente; en ese
+caso se prueba directamente en el servidor de AWS.
+
+\subsection{Paso 2: Repositorio en GitHub.}
+
+\begin{enumerate}[leftmargin=*]
+    \item Crear una cuenta en \url{https://github.com}.
+    \item Botón \textbf{+} $\rightarrow$ \textbf{New repository}: nombre
+    \texttt{DeepAsm64}, visibilidad \textbf{Public}, sin marcar \textit{Add a
+    README}.
+    \item Subir el proyecto (Código~\ref{lst:git}). Si se pide contraseña, se
+    usa un \textit{Personal Access Token} o GitHub Desktop.
+    \item En \textbf{Settings} $\rightarrow$ \textbf{Collaborators} agregar a
+    los demás integrantes.
+\end{enumerate}
+
+\begin{bloque}
+\begin{lstlisting}[style=bashstyle, caption={Primera subida del proyecto a GitHub}, label=lst:git]
+git config --global user.name "Su Nombre"
+git config --global user.email "su-correo@gmail.com"
+
+cd DeepAsm64
+git init
+git add .
+git commit -m "Primera version de DeepAsm 64"
+git branch -M main
+git remote add origin https://github.com/CristopherNaid/DeepAsm64.git
+git push -u origin main
+\end{lstlisting}
+\end{bloque}
+
+Los archivos \texttt{.env} (claves) y \texttt{.pem} (llave de AWS) nunca se
+suben: ya están excluidos en \texttt{.gitignore}.
+
+\subsection{Paso 3: Base de Datos en Supabase.}
+
+\begin{enumerate}[leftmargin=*]
+    \item Entrar a \url{https://supabase.com} e iniciar sesión con GitHub.
+    \item \textbf{New project}: nombre \texttt{deepasm64}, una contraseña de
+    base de datos segura (guardarla), la región más cercana (por ejemplo, São
+    Paulo) y el plan \textbf{Free}.
+    \item En \textbf{SQL Editor} $\rightarrow$ \textbf{New query}, pegar todo
+    el archivo \texttt{supabase/esquema.sql} y presionar \textbf{Run}.
+    \item Comprobar en \textbf{Table Editor} que existan las tablas
+    \texttt{entrenamientos} y \texttt{benchmarks}.
+    \item Copiar las claves de \textbf{Project Settings} $\rightarrow$
+    \textbf{API} (Tabla~\ref{tab:claves}).
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Claves de Supabase y dónde se usan}
+\label{tab:claves}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.3\textwidth}|>{\raggedright\arraybackslash}p{0.3\textwidth}|>{\raggedright\arraybackslash}p{0.28\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Dato} & \textbf{Dónde se usa} & \textbf{¿Es secreto?} \\
+\hline
+Project URL & Vercel y AWS & No \\ \hline
+Clave \textit{anon} o \textit{publishable} & Vercel (solo lectura) & No; la ve el navegador \\ \hline
+Clave \textit{service\_role} o \textit{secret} & Solo AWS (escritura) & \textbf{Sí}; nunca en la web ni en GitHub \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Paso 4: Servidor en AWS EC2.}
+
+\subsubsection{Cuenta y alerta de gastos.}
+
+\begin{enumerate}[leftmargin=*]
+    \item Crear la cuenta en \url{https://aws.amazon.com} (se pide correo,
+    tarjeta para verificar la identidad y teléfono) y elegir el soporte
+    \textbf{Basic}, que es gratuito.
+    \item \textbf{Antes de crear cualquier recurso}, buscar \textbf{Budgets}
+    $\rightarrow$ \textbf{Create budget} $\rightarrow$ plantilla \textbf{Zero
+    spend budget}, con el correo del equipo. Así AWS avisa apenas aparezca
+    cualquier cobro.
+    \item Revisar en \url{https://aws.amazon.com/free} qué incluye la capa
+    gratuita de la cuenta, porque sus condiciones cambian con el tiempo.
+\end{enumerate}
+
+\subsubsection{Crear la máquina virtual.}
+
+En la consola de AWS: región \textit{South America (São Paulo)}, servicio
+\textbf{EC2} $\rightarrow$ \textbf{Launch instance}, con la configuración de
+la Tabla~\ref{tab:ec2}.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Configuración de la instancia EC2}
+\label{tab:ec2}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.28\textwidth}|>{\raggedright\arraybackslash}p{0.62\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Opción} & \textbf{Valor} \\
+\hline
+Name & \texttt{deepasm64-motor} \\ \hline
+AMI & Ubuntu Server 24.04 LTS \\ \hline
+Architecture & \textbf{64-bit (x86)}. No elegir Arm: el motor es x86-64 y no correría. \\ \hline
+Instance type & Una marcada como \textit{Free tier eligible} (por ejemplo, \texttt{t2.micro} o \texttt{t3.micro}). \\ \hline
+Key pair & Nueva, RSA, formato \texttt{.pem}. Guardar el archivo descargado. \\ \hline
+Regla de entrada 1 & SSH, puerto 22, origen \textit{My IP}. \\ \hline
+Regla de entrada 2 & Custom TCP, puerto \textbf{3001}, origen \textit{Anywhere} (puerto del puente). \\ \hline
+Storage & 8 GB \\ \hline
+\end{tabular}
+\end{table}
+
+Cuando el estado sea \textbf{Running}, se copia la \textit{Public IPv4
+address}. Esa IP cambia si se apaga y se vuelve a encender la instancia; para
+fijarla se puede asociar una \textit{Elastic IP}, revisando antes si tiene
+costo en la cuenta.
+
+\subsubsection{Instalar el motor y el puente.}
+
+La conexión se hace desde el navegador (\textbf{Connect} $\rightarrow$
+\textbf{EC2 Instance Connect}) o desde VS Code con \textit{Remote - SSH}
+(\texttt{ssh -i deepasm64-clave.pem ubuntu@IP-PUBLICA}). Dentro del servidor:
+
+\begin{bloque}
+\begin{lstlisting}[style=bashstyle, caption={Instalación en el servidor de AWS}, label=lst:aws]
+# herramientas de compilacion
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y nasm build-essential git
+
+# Node.js 22 LTS
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+
+# LaTeX para el PDF de la prueba de escritorio
+sudo apt install -y texlive-latex-recommended texlive-latex-extra \
+  texlive-fonts-recommended texlive-lang-spanish
+
+# descargar y compilar el motor
+git clone https://github.com/CristopherNaid/DeepAsm64.git
+cd DeepAsm64/motor
+make
+./deepasm64 bench 100000
+
+# configurar el puente
+cd ~/DeepAsm64/puente
+npm install
+cp .env.example .env
+nano .env
+\end{lstlisting}
+\end{bloque}
+
+\begin{bloque}
+\begin{lstlisting}[style=bashstyle, caption={Contenido del archivo .env del puente}, label=lst:env]
+PUERTO=3001
+TOKEN_PUENTE=una-clave-larga-inventada-por-el-equipo
+SUPABASE_URL=https://xxxxxxxx.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=la-clave-secreta-de-supabase
+\end{lstlisting}
+\end{bloque}
+
+Para que el puente siga encendido aunque se cierre la conexión o se reinicie
+la máquina, se usa el administrador de procesos \texttt{pm2}:
+
+\begin{bloque}
+\begin{lstlisting}[style=bashstyle, caption={Puente siempre encendido con pm2}, label=lst:pm2]
+sudo npm install -g pm2
+pm2 start servidor.js --name deepasm64-puente
+pm2 save
+pm2 startup          # ejecutar el comando que muestra
+
+# prueba desde cualquier navegador:
+# http://IP-PUBLICA:3001/salud
+# {"ok":true,"motor":".../motor/deepasm64","supabase":true,"enCurso":0}
+
+# despues de cambiar el codigo:
+cd ~/DeepAsm64 && git pull && cd motor && make && pm2 restart deepasm64-puente
+\end{lstlisting}
+\end{bloque}
+
+\subsection{Paso 5: Página en Vercel.}
+
+\begin{enumerate}[leftmargin=*]
+    \item Entrar a \url{https://vercel.com} con \textbf{Continue with GitHub}
+    (plan \textbf{Hobby}, gratuito).
+    \item \textbf{Add New} $\rightarrow$ \textbf{Project} $\rightarrow$
+    importar el repositorio \texttt{DeepAsm64}.
+    \item En \textbf{Root Directory} elegir la carpeta \texttt{web}. El
+    framework se detecta como Next.js.
+    \item Cargar las variables de entorno de la Tabla~\ref{tab:vercel} y
+    presionar \textbf{Deploy}. Vercel entrega un enlace del tipo
+    \texttt{https://deepasm64.vercel.app}.
+    \item Cada \texttt{git push} a la rama \texttt{main} vuelve a publicar la
+    página automáticamente. Si se cambia una variable, se hace
+    \textbf{Redeploy}.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Variables de entorno en Vercel}
+\label{tab:vercel}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.42\textwidth}|>{\raggedright\arraybackslash}p{0.48\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Variable} & \textbf{Valor} \\
+\hline
+\texttt{MOTOR\_URL} & \texttt{http://IP-PUBLICA:3001} \\ \hline
+\texttt{MOTOR\_TOKEN} & La misma clave que \texttt{TOKEN\_PUENTE} en AWS. \\ \hline
+\texttt{NEXT\_PUBLIC\_SUPABASE\_URL} & Project URL de Supabase. \\ \hline
+\texttt{NEXT\_PUBLIC\_SUPABASE\_ANON\_KEY} & Clave \textit{anon} o \textit{publishable} (nunca la secreta). \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Paso 6: Pruebas y Día de la Feria.}
+
+\begin{enumerate}[leftmargin=*]
+    \item Abrir el enlace de Vercel en un celular y entrenar la neurona.
+    \item Tocar bits en el laboratorio IEEE~754.
+    \item Medir 1\,000\,000 de épocas en la sección de velocidad.
+    \item Verificar que el historial muestre los entrenamientos guardados.
+    \item Generar los códigos QR del repositorio y de la página.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Problemas comunes y su solución}
+\label{tab:problemas}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.3\textwidth}|>{\raggedright\arraybackslash}p{0.27\textwidth}|>{\raggedright\arraybackslash}p{0.31\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Síntoma} & \textbf{Causa probable} & \textbf{Solución} \\
+\hline
+``No se pudo conectar con el motor en AWS'' & Instancia apagada, puerto cerrado o IP cambiada & Encender la instancia, revisar el puerto 3001 y actualizar \texttt{MOTOR\_URL}. \\ \hline
+``No autorizado'' & \texttt{MOTOR\_TOKEN} distinto de \texttt{TOKEN\_PUENTE} & Poner la misma clave en ambos y hacer \textit{Redeploy}. \\ \hline
+\texttt{exec format error} & Instancia Arm & Crear la instancia con arquitectura x86. \\ \hline
+\texttt{nasm: not found} & NASM no instalado & \texttt{sudo apt install -y nasm} \\ \hline
+El historial no carga & Claves mal puestas o SQL sin ejecutar & Revisar las variables y ejecutar \texttt{esquema.sql}. \\ \hline
+Supabase pausado & Proyecto gratuito sin uso varios días & Presionar \textit{Restore} en el panel. \\ \hline
+\end{tabular}
+\end{table}
+
+\textbf{Lista de chequeo para el día de la feria:} instancia EC2 en estado
+\textit{Running} y \texttt{/salud} respondiendo; web y historial
+funcionando; una laptop con el modo consola lista para la demostración en
+vivo; códigos QR impresos; datos móviles de respaldo por si falla el WiFi; y,
+después de la feria, detener o eliminar la instancia EC2 si ya no se usará.

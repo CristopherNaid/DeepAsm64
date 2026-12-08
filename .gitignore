@@ -1,0 +1,34 @@
+# dependencias y compilados
+node_modules/
+.next/
+motor/*.o
+motor/deepasm64
+motor/consulta
+# secretos (NUNCA subir)
+.env
+.env.local
+*.pem
+# compilados de LaTeX
+*.aux
+*.log
+*.toc
+*.out
+*.lof
+*.lot
+*.lol
+docs/documentacion/main.tex
+docs/documentacion/main.pdf
+# temporales de la presentación
+presentacion/fuente/node_modules/
+# material privado (firmas, fotos, teléfonos): NO subir a GitHub
+herramientas/carta/
+ENTREGABLES/
+# temporales del pipeline Word
+herramientas/word/tikz/
+herramientas/word/_post/
+
+# scripts locales de despliegue
+/subir_github.bat
+/subir_github_log.txt
+/*_log.txt
+.vercel/

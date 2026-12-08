@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepAsm 64 · Proyecto N.º 123 · Feria Facultativa FICCT</title>
+<style>
+@font-face{font-family:In;src:url({{F_i4}}) format("woff2");font-weight:400}
+@font-face{font-family:In;src:url({{F_i5}}) format("woff2");font-weight:500}
+@font-face{font-family:In;src:url({{F_i6}}) format("woff2");font-weight:600}
+@font-face{font-family:In;src:url({{F_i7}}) format("woff2");font-weight:700}
+@font-face{font-family:In;src:url({{F_i8}}) format("woff2");font-weight:800}
+@font-face{font-family:Slab;src:url({{F_s7}}) format("woff2");font-weight:700}
+@font-face{font-family:Slab;src:url({{F_s8}}) format("woff2");font-weight:800}
+@font-face{font-family:Mono;src:url({{F_m4}}) format("woff2");font-weight:400}
+@font-face{font-family:Mono;src:url({{F_m7}}) format("woff2");font-weight:700}
+:root{--marino:#0B2E5C;--azul:#1D4F8F;--rojo:#C8102E;--oro:#E3A21A;--verde:#1E8C3C;--violeta:#6D28D9;--cian:#0E7490;
+--tinta:#1F2937;--tenue:#5B6577;--sup:#F4F6FA;--sup2:#EAF0F8;--borde:#D5DBE5;--signo:#1E5AC8;--expo:#C82828;--mant:#1E8C3C}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0d1b30;overflow:hidden;font-family:In,system-ui,sans-serif;color:var(--tinta)}
+#vp{position:fixed;inset:0;overflow:hidden}
+#escena{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;background:#fff;overflow:hidden;box-shadow:0 20px 80px rgba(0,0,0,.5)}
+.slide{position:absolute;inset:0;overflow:hidden;padding:74px 90px 70px;opacity:0;pointer-events:none;transition:opacity .55s ease,transform .7s cubic-bezier(.2,.8,.2,1);transform:translateX(60px)}
+.slide.activa{opacity:1;pointer-events:auto;transform:none}
+.slide.antes{transform:translateX(-60px)}
+h1{font:800 76px/1.02 Slab,serif;color:var(--marino)}
+h2{font:800 46px/1.1 Slab,serif;color:var(--marino);margin-bottom:8px}
+.etq{font:700 16px In;letter-spacing:.16em;text-transform:uppercase;color:var(--rojo);margin-bottom:10px;display:flex;align-items:center;gap:12px}
+.etq:before{content:"";width:34px;height:4px;background:var(--rojo);border-radius:2px}
+.sub{font-size:24px;color:var(--tenue);line-height:1.4}
+.mono{font-family:Mono,monospace}
+.pie{position:absolute;left:90px;right:90px;bottom:22px;display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--tenue)}
+.pie img{height:34px}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--sup2);border:1px solid var(--borde);border-radius:999px;padding:6px 16px;font:600 17px In;color:var(--marino)}
+.card{background:#fff;border:1.5px solid var(--borde);border-radius:18px;padding:26px 28px;box-shadow:0 8px 24px rgba(11,46,92,.07)}
+.card h3{font:700 25px/1.2 Slab,serif;color:var(--marino);margin-bottom:8px}
+.card p{font-size:20px;line-height:1.45;color:var(--tinta)}
+.f{opacity:0;transform:translateY(26px);transition:opacity .5s ease,transform .6s cubic-bezier(.2,.9,.25,1.2)}
+.f.v{opacity:1;transform:none}
+.btn{font:600 18px In;border:none;border-radius:12px;padding:12px 22px;cursor:pointer;background:var(--marino);color:#fff;transition:transform .15s,background .2s}
+.btn:hover{transform:translateY(-2px);background:var(--azul)}
+.btn.sec{background:var(--sup2);color:var(--marino);border:1.5px solid var(--borde)}
+.btn.rojo{background:var(--rojo)}
+/* barra de progreso y controles */
+#barra{position:fixed;left:0;bottom:0;height:5px;background:var(--oro);transition:width .5s;z-index:9}
+#ayuda{position:fixed;right:14px;bottom:12px;color:#8aa0c2;font:13px In;z-index:9}
+#num{position:absolute;right:150px;bottom:22px;font:600 15px In;color:var(--tenue)}
+/* ---------- portada ---------- */
+#bits{position:absolute;inset:0;opacity:.18}
+.portada{display:grid;grid-template-columns:1.25fr .9fr;gap:40px;align-items:center;padding-top:90px}
+.badge{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;background:var(--rojo);color:#fff;border-radius:22px;padding:14px 30px;box-shadow:0 12px 30px rgba(200,16,46,.35);animation:latido 2.4s ease-in-out infinite}
+.badge small{font:700 15px In;letter-spacing:.14em}
+.badge b{font:800 64px/1 Slab}
+@keyframes latido{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.logoP{width:500px;filter:drop-shadow(0 20px 40px rgba(11,46,92,.25));animation:flotar 5s ease-in-out infinite}
+@keyframes flotar{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+.equipo{display:grid;grid-template-columns:1fr 1fr;gap:10px 30px;font-size:21px;margin-top:34px}
+.equipo span{display:flex;gap:10px;align-items:center}
+.equipo span:before{content:"";width:9px;height:9px;border-radius:2px;background:var(--oro)}
+/* ---------- registros ---------- */
+.reg{display:flex;align-items:center;height:70px;border-radius:12px;color:#fff;font:700 26px Mono;padding:0 22px;justify-content:space-between;cursor:pointer;transition:transform .2s,box-shadow .2s;margin-bottom:14px}
+.reg:hover{transform:scale(1.02);box-shadow:0 10px 26px rgba(0,0,0,.18)}
+.reg small{font:500 18px In;opacity:.9}
+.xmm{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.xmm div{border:2px dashed var(--borde);border-radius:10px;height:74px;display:grid;place-items:center;font:600 18px Mono;color:var(--tenue)}
+.xmm div.ss{border:none;background:linear-gradient(135deg,var(--verde),#2fb35a);color:#fff;font-weight:700;animation:brillo 2s infinite}
+@keyframes brillo{50%{box-shadow:0 0 0 8px rgba(30,140,60,.18)}}
+/* ---------- IEEE ---------- */
+.bitsrow{display:grid;grid-template-columns:repeat(32,1fr);gap:5px;margin:34px 0 14px}
+.bit{height:80px;border-radius:8px;display:grid;place-items:center;font:700 26px Mono;color:#fff;cursor:pointer;user-select:none;transition:transform .15s}
+.bit:hover{transform:translateY(-4px)}
+.bit.s{background:var(--signo)}.bit.e{background:var(--expo)}.bit.m{background:var(--mant)}
+.bit.cero{opacity:.38}
+.bit.flip{animation:flip .4s}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+.leyenda{display:flex;gap:26px;font:600 18px In;margin-bottom:22px}
+.leyenda i{display:inline-block;width:16px;height:16px;border-radius:4px;margin-right:8px;vertical-align:-2px}
+input.num{font:700 34px Mono;width:260px;padding:10px 16px;border:2px solid var(--borde);border-radius:12px;color:var(--marino)}
+.dec{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.dec .card{padding:18px 22px}
+.dec .card b{font:700 36px Mono;display:block;margin-top:4px}
+/* ---------- perceptrón ---------- */
+svg text{font-family:In}
+.dib{stroke-dasharray:600;stroke-dashoffset:600;transition:stroke-dashoffset 1.4s ease}
+.v .dib,.dib.v{stroke-dashoffset:0}
+.formula{font:600 28px Mono;color:var(--marino);background:var(--sup);border-left:6px solid var(--oro);border-radius:10px;padding:14px 20px;margin-bottom:14px}
+.formula small{display:block;font:500 17px In;color:var(--tenue);margin-top:4px}
+/* ---------- código ---------- */
+.codigo{background:#0E1B2E;border-radius:16px;padding:18px 0;font:400 19.5px/1.62 Mono;color:#dbe4f0;height:640px;overflow:hidden}
+.codigo div{padding:0 22px 0 14px;white-space:pre;border-left:6px solid transparent;transition:background .25s}
+.codigo div.on{background:rgba(227,162,26,.2);border-left-color:var(--oro)}
+.codigo .n{color:#5f7393;display:inline-block;width:34px}
+.codigo .k{color:#ffb03b;font-weight:700}.codigo .r{color:#c99bff;font-weight:700}.codigo .c{color:#6fb38a}.codigo .l{color:#7cc4ff}
+.regs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rv{background:var(--sup);border:1.5px solid var(--borde);border-radius:12px;padding:10px 14px;transition:background .3s,border-color .3s}
+.rv.cambio{background:#fff4d6;border-color:var(--oro)}
+.rv small{font:700 14px In;color:var(--tenue);letter-spacing:.05em}
+.rv b{display:block;font:700 22px Mono;color:var(--marino)}
+.rv em{font:500 14px Mono;color:var(--tenue);font-style:normal}
+/* ---------- entrenamiento ---------- */
+canvas{display:block}
+.panel{background:var(--sup);border:1.5px solid var(--borde);border-radius:16px;padding:16px 20px}
+.mini{display:grid;grid-template-columns:repeat(32,1fr);gap:2px;margin-top:6px}
+.mini span{height:22px;border-radius:3px}
+.big{font:800 46px/1 Slab;color:var(--marino)}
+/* ---------- prueba de escritorio ---------- */
+table{border-collapse:collapse;width:100%}
+th{background:var(--marino);color:#fff;font:700 17px In;padding:9px}
+td{border:1px solid var(--borde);font:500 18px Mono;padding:7px 10px;text-align:center;transition:background .4s}
+td.nuevo{background:#fff1c6;font-weight:700}
+td.rojo{color:var(--rojo);font-weight:700}
+td.tach{color:#9aa3b2;text-decoration:line-through}
+/* ---------- móviles ---------- */
+.telefonos{display:flex;gap:30px;justify-content:center;align-items:flex-end;margin-top:20px}
+.tel{width:250px;border-radius:30px;border:10px solid #111;box-shadow:0 24px 50px rgba(0,0,0,.25);overflow:hidden;background:#000}
+.tel img{width:100%;display:block}
+/* ---------- números ---------- */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:34px}
+.kpi{border-radius:20px;padding:28px;color:#fff;position:relative;overflow:hidden}
+.kpi b{font:800 64px/1 Slab;display:block}
+.kpi span{font:500 19px/1.35 In;display:block;margin-top:10px;opacity:.92}
+/* ---------- IA local ---------- */
+.chat{height:420px;overflow:auto;background:var(--sup);border:1.5px solid var(--borde);border-radius:16px;padding:18px;font-size:19px;line-height:1.5}
+.msg{margin-bottom:14px;max-width:92%;padding:12px 16px;border-radius:14px;white-space:pre-wrap}
+.msg.yo{background:var(--marino);color:#fff;margin-left:auto}
+.msg.ia{background:#fff;border:1.5px solid var(--borde)}
+.estado{display:inline-flex;align-items:center;gap:10px;font:600 17px In}
+.estado i{width:13px;height:13px;border-radius:50%;background:#aaa}
+.estado.ok i{background:var(--verde);box-shadow:0 0 0 5px rgba(30,140,60,.2)}
+.estado.no i{background:var(--rojo)}
+textarea{width:100%;font:18px In;border:1.5px solid var(--borde);border-radius:12px;padding:12px;resize:none;height:76px}
+.check{display:flex;gap:20px;align-items:flex-start;font-size:29px;line-height:1.4;margin-bottom:34px}
+.check:before{content:"✓";flex:none;width:50px;height:50px;border-radius:50%;background:var(--verde);color:#fff;display:grid;place-items:center;font:800 24px In}
+</style>
+</head>
+<body>
+<div id="vp"><div id="escena">
+
+<!-- 1 PORTADA -->
+<section class="slide" data-t="portada">
+  <canvas id="bits" width="1600" height="900"></canvas>
+  <div style="position:relative;display:flex;align-items:center;gap:18px">
+    <img src="{{IMG_escudo}}" style="height:76px">
+    <div style="font:700 17px/1.4 In;color:var(--marino)">UNIVERSIDAD AUTÓNOMA GABRIEL RENÉ MORENO<br><span style="font-weight:500;color:var(--tenue)">Facultad de Ingeniería en Ciencias de la Computación y Telecomunicaciones</span></div>
+  </div>
+  <div class="portada" style="position:relative">
+    <div>
+      <div class="etq">Feria Facultativa FICCT 2-2026 · Programación Ensamblador</div>
+      <h1>DeepAsm 64</h1>
+      <p class="sub" style="margin-top:16px;font-size:27px;max-width:820px">Una neurona artificial que <b style="color:var(--marino)">aprende dentro de los registros</b> del procesador, escrita en ensamblador x86-64 puro con instrucciones SSE.</p>
+      <div style="display:flex;gap:26px;align-items:center;margin-top:30px">
+        <div class="badge"><small>PROYECTO N.º</small><b>123</b></div>
+        <div style="font-size:19px;line-height:1.55"><b style="color:var(--marino)">Tutor:</b> MSc. Ing. Valentín Guzmán Flores<br><b style="color:var(--marino)">Repositorio:</b> <span class="mono">github.com/CristopherNaid/DeepAsm64</span></div>
+      </div>
+      <div class="equipo">
+        <span>Carballo Lopez Cristopher Naid</span><span>Azurduy Zambrana Angel Moisés</span>
+        <span>Guzmán Colque Ruth Esther</span><span>Magne Manzano Víctor Alejandro</span>
+        <span>Rosa Cruz José María</span>
+      </div>
+    </div>
+    <div style="text-align:center"><img class="logoP" src="{{IMG_logo}}"></div>
+  </div>
+</section>
+
+<!-- 2 PROBLEMA -->
+<section class="slide">
+  <div class="etq">El problema</div>
+  <h2>La inteligencia artificial parece una caja negra</h2>
+  <p class="sub">Con Python y TensorFlow se entrena una red en tres líneas… pero nadie ve qué pasa en el procesador.</p>
+  <div style="display:grid;grid-template-columns:1fr 120px 1fr;gap:20px;align-items:center;margin-top:50px">
+    <div class="card f" style="border-top:7px solid var(--rojo)">
+      <h3>Lo que se enseña hoy</h3>
+      <p class="mono" style="background:#0E1B2E;color:#dbe4f0;border-radius:10px;padding:14px;font-size:18px;margin:10px 0">model.fit(X, y, epochs=400)</p>
+      <p>Librerías de alto nivel que esconden los registros, la memoria y el formato de los números reales.</p>
+    </div>
+    <div class="f" style="text-align:center;font:800 70px Slab;color:var(--oro)">→</div>
+    <div class="card f" style="border-top:7px solid var(--verde)">
+      <h3>Lo que propone DeepAsm 64</h3>
+      <p class="mono" style="background:#0E1B2E;color:#dbe4f0;border-radius:10px;padding:14px;font-size:18px;margin:10px 0"><span style="color:#ffb03b">mulss</span> <span style="color:#c99bff">xmm3</span>, <span style="color:#c99bff">xmm1</span>   ; X · W</p>
+      <p>Cada multiplicación y cada ajuste del aprendizaje se ve en un registro, <b>bit por bit</b>.</p>
+    </div>
+  </div>
+  <div class="f" style="margin-top:40px;display:flex;gap:14px;flex-wrap:wrap">
+    <span class="chip">Une Arquitectura de Computadoras + Programación Ensamblador + IA</span>
+    <span class="chip">Sin librerías, ni siquiera la de C</span>
+  </div>
+</section>
+
+<!-- 3 OBJETIVOS -->
+<section class="slide">
+  <div class="etq">Objetivo</div>
+  <h2>Ver aprender a una neurona, registro por registro</h2>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:46px">
+    <div class="card f" style="border-top:7px solid var(--marino)"><div class="big" style="font-size:40px">01</div><h3 style="margin-top:12px">Motor en NASM</h3><p>Forward pass y descenso de gradiente con <b>movss, addss, mulss…</b></p></div>
+    <div class="card f" style="border-top:7px solid var(--expo)"><div class="big" style="font-size:40px;color:var(--expo)">02</div><h3 style="margin-top:12px">IEEE 754 a color</h3><p>El peso W y el sesgo B mostrados en <b>signo, exponente y mantisa</b>.</p></div>
+    <div class="card f" style="border-top:7px solid var(--oro)"><div class="big" style="font-size:40px;color:var(--oro)">03</div><h3 style="margin-top:12px">Velocidad real</h3><p>Ciclos de reloj medidos con la instrucción <b>RDTSC</b>.</p></div>
+    <div class="card f" style="border-top:7px solid var(--verde)"><div class="big" style="font-size:40px;color:var(--verde)">04</div><h3 style="margin-top:12px">Web y celular</h3><p>Entrenar desde el celular y generar la <b>prueba de escritorio</b> en PDF.</p></div>
+  </div>
+  <p class="f sub" style="margin-top:44px;font-size:23px">Función a aprender: <b class="mono" style="color:var(--marino)">Y = 2.5·X + 1.0</b> &nbsp;con los datos X = 0, 1, 2, 3, 4 y tasa de aprendizaje α = 0.01</p>
+</section>
+
+<!-- 4 REGISTROS -->
+<section class="slide">
+  <div class="etq">Marco teórico</div>
+  <h2>Los registros: donde vive la neurona</h2>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:60px;margin-top:34px">
+    <div>
+      <p class="sub" style="margin-bottom:18px">Toca un registro: un mismo registro tiene 4 tamaños.</p>
+      <div class="reg" data-txt="RAX: 64 bits — dirección de datos, contador de épocas" style="background:var(--marino);width:100%">RAX <small>64 bits</small></div>
+      <div class="reg" data-txt="EAX: 32 bits — escribir en EAX pone en 0 la mitad alta de RAX" style="background:var(--azul);width:75%;margin-left:25%">EAX <small>32 bits</small></div>
+      <div class="reg" data-txt="AX: 16 bits — no toca el resto de RAX" style="background:var(--cian);width:50%;margin-left:50%">AX <small>16</small></div>
+      <div class="reg" data-txt="AL: 8 bits — el byte más bajo" style="background:var(--oro);width:27%;margin-left:73%">AL <small>8</small></div>
+      <div id="regInfo" class="formula" style="margin-top:18px;font-size:21px;min-height:62px">Toca RAX, EAX, AX o AL</div>
+    </div>
+    <div>
+      <p class="sub" style="margin-bottom:12px">Los <b style="color:var(--verde)">XMM</b> son de 128 bits. Las instrucciones <b class="mono">…ss</b> (scalar single) usan solo los 32 bits bajos:</p>
+      <div class="xmm"><div>127–96</div><div>95–64</div><div>63–32</div><div class="ss">31–0</div></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:24px">
+        <div class="rv f"><small>XMM0</small><b>X</b><em>entrada</em></div>
+        <div class="rv f"><small>XMM1</small><b>W</b><em>peso</em></div>
+        <div class="rv f"><small>XMM2</small><b>B</b><em>sesgo</em></div>
+        <div class="rv f"><small>XMM3</small><b>Ŷ</b><em>predicción</em></div>
+        <div class="rv f"><small>XMM4</small><b>α</b><em>tasa</em></div>
+        <div class="rv f"><small>XMM6</small><b>Error</b><em>Y − Ŷ</em></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 IEEE 754 -->
+<section class="slide" data-t="ieee">
+  <div class="etq">IEEE 754 interactivo</div>
+  <h2>Así guarda el procesador un número real</h2>
+  <div style="display:flex;gap:22px;align-items:center;margin-top:18px">
+    <input class="num" id="ieeeIn" value="2.5">
+    <button class="btn sec" data-v="2.5">2.5</button><button class="btn sec" data-v="1">1.0</button><button class="btn sec" data-v="0.01">0.01</button><button class="btn sec" data-v="-6.75">−6.75</button><button class="btn sec" data-v="0.7609119">W época 1</button>
+    <span class="sub" style="font-size:18px">… o haz clic en cualquier bit</span>
+  </div>
+  <div class="bitsrow" id="ieeeBits"></div>
+  <div class="leyenda"><span><i style="background:var(--signo)"></i>Signo (1 bit)</span><span><i style="background:var(--expo)"></i>Exponente (8 bits)</span><span><i style="background:var(--mant)"></i>Mantisa (23 bits)</span>
+    <span style="margin-left:auto" class="mono">Hex: <b id="ieeeHex" style="color:var(--marino);font-size:24px"></b> &nbsp; Memoria: <b id="ieeeMem" style="color:var(--rojo);font-size:24px"></b></span></div>
+  <div class="dec">
+    <div class="card"><small class="sub" style="font-size:17px">Signo</small><b id="dS" style="color:var(--signo)"></b></div>
+    <div class="card"><small class="sub" style="font-size:17px">Exponente − 127</small><b id="dE" style="color:var(--expo)"></b></div>
+    <div class="card"><small class="sub" style="font-size:17px">1.mantisa</small><b id="dM" style="color:var(--mant)"></b></div>
+  </div>
+  <div class="formula" id="dF" style="margin-top:26px;font-size:36px;padding:22px 26px"></div>
+</section>
+
+<!-- 6 PERCEPTRÓN -->
+<section class="slide">
+  <div class="etq">El modelo</div>
+  <h2>Perceptrón y descenso de gradiente</h2>
+  <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:40px;margin-top:20px;align-items:center">
+    <svg viewBox="0 0 700 520" style="width:100%">
+      <defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#0B2E5C"/></marker></defs>
+      <g class="f"><circle cx="90" cy="150" r="52" fill="#EAF0F8" stroke="#1D4F8F" stroke-width="4"/><text x="90" y="160" text-anchor="middle" font-size="32" font-weight="700" fill="#0B2E5C">X</text><text x="90" y="232" text-anchor="middle" font-size="18" fill="#5B6577">XMM0</text>
+      <circle cx="90" cy="370" r="52" fill="#EAF0F8" stroke="#1D4F8F" stroke-width="4"/><text x="90" y="380" text-anchor="middle" font-size="32" font-weight="700" fill="#0B2E5C">1</text>
+      <path class="dib" d="M142 150 L300 245" stroke="#0B2E5C" stroke-width="4" fill="none" marker-end="url(#fl)"/><text x="205" y="178" font-size="22" font-weight="700" fill="#1E8C3C">· W</text>
+      <path class="dib" d="M142 370 L300 285" stroke="#0B2E5C" stroke-width="4" fill="none" marker-end="url(#fl)"/><text x="205" y="355" font-size="22" font-weight="700" fill="#1E8C3C">· B</text>
+      <circle cx="350" cy="265" r="58" fill="#0B2E5C"/><text x="350" y="282" text-anchor="middle" font-size="48" font-weight="700" fill="#fff">Σ</text>
+      <path class="dib" d="M408 265 L540 265" stroke="#0B2E5C" stroke-width="4" fill="none" marker-end="url(#fl)"/>
+      <circle cx="600" cy="265" r="52" fill="#fff4d6" stroke="#E3A21A" stroke-width="4"/><text x="600" y="276" text-anchor="middle" font-size="30" font-weight="700" fill="#0B2E5C">Ŷ</text><text x="600" y="345" text-anchor="middle" font-size="18" fill="#5B6577">XMM3</text></g>
+      <g class="f"><path class="dib" d="M600 317 C600 470 350 480 350 330" stroke="#C8102E" stroke-width="4" fill="none" stroke-dasharray="10 8" marker-end="url(#fl)"/><text x="470" y="470" text-anchor="middle" font-size="21" font-weight="700" fill="#C8102E">error → ajustar W y B</text></g>
+    </svg>
+    <div>
+      <div class="formula f">Ŷ = X·W + B<small>Forward pass: movss · mulss · addss</small></div>
+      <div class="formula f">Error = Y − Ŷ<small>subss xmm6, xmm3</small></div>
+      <div class="formula f">B ← B + α·Error<small>mulss xmm7, xmm6 · addss xmm2, xmm7</small></div>
+      <div class="formula f">W ← W + α·Error·X<small>mulss xmm7, xmm0 · addss xmm1, xmm7</small></div>
+      <div class="formula f" style="border-left-color:var(--rojo)">MSE = Σ Error² / 5<small>divss xmm8, [n_datos_f]</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 CÓDIGO PASO A PASO -->
+<section class="slide" data-t="codigo">
+  <div class="etq">nucleo.asm · ejecución en vivo</div>
+  <h2 style="margin-bottom:18px">El bucle de aprendizaje, instrucción por instrucción</h2>
+  <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:34px">
+    <div class="codigo" id="codigo"></div>
+    <div>
+      <div style="display:flex;gap:12px;margin-bottom:16px;align-items:center">
+        <button class="btn" id="cPaso">Siguiente instrucción ▸</button><button class="btn sec" id="cAuto">▶ Automático</button><button class="btn sec" id="cReset">↺</button>
+      </div>
+      <div class="sub" style="font-size:19px;margin-bottom:12px">Ejemplo <b id="cI">i = 0</b> · Época 1 · <span id="cDesc" style="color:var(--marino);font-weight:600"></span></div>
+      <div class="regs" id="cRegs"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 ENTRENAMIENTO EN VIVO -->
+<section class="slide" data-t="entrena">
+  <div class="etq">Demostración</div>
+  <h2 style="margin-bottom:14px">Entrenamiento en vivo</h2>
+  <div style="display:grid;grid-template-columns:1.05fr 1fr;gap:28px">
+    <div class="panel"><canvas id="cvRecta" width="720" height="470"></canvas></div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;gap:12px;align-items:center">
+        <button class="btn rojo" id="eGo">▶ Entrenar</button><button class="btn sec" id="eReset">↺ Reiniciar</button>
+        <label class="sub" style="font-size:18px">α <select id="eAlfa" style="font:600 18px Mono;padding:6px;border-radius:8px"><option>0.01</option><option>0.03</option><option>0.001</option><option>0.05</option></select></label>
+        <span style="margin-left:auto;text-align:right"><small class="sub" style="font-size:15px">ÉPOCA</small><div class="big" id="eEp">0</div></span>
+      </div>
+      <div class="panel"><small class="sub" style="font-size:15px;font-weight:700">XMM1 · PESO W</small><div style="display:flex;justify-content:space-between;align-items:baseline"><b class="mono" id="eW" style="font-size:34px;color:var(--marino)">0.000000</b><span class="mono" id="eWh" style="font-size:20px;color:var(--tenue)"></span></div><div class="mini" id="eWb"></div></div>
+      <div class="panel"><small class="sub" style="font-size:15px;font-weight:700">XMM2 · SESGO B</small><div style="display:flex;justify-content:space-between;align-items:baseline"><b class="mono" id="eB" style="font-size:34px;color:var(--marino)">0.000000</b><span class="mono" id="eBh" style="font-size:20px;color:var(--tenue)"></span></div><div class="mini" id="eBb"></div></div>
+      <div class="panel" style="padding:10px 16px"><small class="sub" style="font-size:15px;font-weight:700">MSE (escala logarítmica) · <span id="eMse" class="mono" style="color:var(--rojo)">—</span></small><canvas id="cvMse" width="640" height="120"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 PRUEBA DE ESCRITORIO -->
+<section class="slide" data-t="prueba">
+  <div class="etq">Prueba de escritorio</div>
+  <h2 style="margin-bottom:12px">La hoja de registros y de memoria se llena sola</h2>
+  <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px">
+    <button class="btn" id="pPaso">Siguiente paso ▸</button><button class="btn sec" id="pAuto">▶ Automático</button><button class="btn sec" id="pReset">↺</button>
+    <span class="formula" id="pIns" style="margin:0 0 0 16px;padding:8px 18px;font-size:22px">—</span>
+  </div>
+  <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:30px">
+    <table id="pReg"><thead><tr><th>Paso</th><th>RAX</th><th>XMM0</th></tr></thead><tbody></tbody></table>
+    <table id="pMem"><thead><tr><th>Variable</th><th>Dirección</th><th>Dato (.bss)</th></tr></thead><tbody></tbody></table>
+  </div>
+  <p class="sub" style="font-size:19px;margin-top:14px">Los valores salen del mismo simulador de la página web. Los bytes se guardan <b style="color:var(--rojo)">al revés</b> (little endian) y en rojo.</p>
+</section>
+
+<!-- 10 ARQUITECTURA -->
+<section class="slide">
+  <div class="etq">Cómo está construido</div>
+  <h2>Arquitectura en tres capas</h2>
+  <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:30px;margin-top:18px;align-items:center">
+    <img src="{{IMG_arq}}" class="f" style="width:100%;border-radius:14px;border:1.5px solid var(--borde)">
+    <div>
+      <div class="card f" style="margin-bottom:16px;border-left:7px solid var(--marino)"><h3>Motor NASM</h3><p>5 módulos: main, nucleo, ieee754, salida, sistema. <b>3 983 bytes</b>.</p></div>
+      <div class="card f" style="margin-bottom:16px;border-left:7px solid var(--oro)"><h3>Puente Node.js</h3><p>Express en AWS EC2 ejecuta el binario y devuelve JSON.</p></div>
+      <div class="card f" style="border-left:7px solid var(--verde)"><h3>Web Next.js</h3><p>Vercel + Supabase: historial, IEEE 754 y prueba de escritorio.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 WEB EN EL CELULAR -->
+<section class="slide">
+  <div class="etq">Aplicación</div>
+  <h2>Desde el celular, en cualquier lugar</h2>
+  <div style="display:grid;grid-template-columns:1fr 300px;gap:30px;align-items:center">
+    <div class="telefonos">
+      <div class="tel f"><img src="{{IMG_m1}}"></div>
+      <div class="tel f" style="transform:translateY(-20px)"><img src="{{IMG_m2}}"></div>
+      <div class="tel f"><img src="{{IMG_m3}}"></div>
+    </div>
+    <div class="f" style="text-align:center">
+      <img src="{{IMG_qr}}" style="width:260px;border:1.5px solid var(--borde);border-radius:16px;padding:12px">
+      <p style="font:700 22px Slab;color:var(--marino);margin-top:14px">Escanea y pruébalo</p>
+      <p class="mono" style="font-size:15px;color:var(--tenue)">github.com/CristopherNaid/DeepAsm64</p>
+    </div>
+  </div>
+</section>
+
+<!-- 12 RESULTADOS -->
+<section class="slide" data-t="kpi">
+  <div class="etq">Resultados</div>
+  <h2>Aprendió la recta y lo hizo rápido</h2>
+  <div class="kpis">
+    <div class="kpi" style="background:linear-gradient(135deg,#0B2E5C,#1D4F8F)"><b data-n="2.500069" data-d="6">0</b><span>valor de W en la época 400 (objetivo 2.5)</span></div>
+    <div class="kpi" style="background:linear-gradient(135deg,#1E8C3C,#2fb35a)"><b data-n="12" data-d="0">0</b><span>ciclos de reloj por iteración, medidos con RDTSC</span></div>
+    <div class="kpi" style="background:linear-gradient(135deg,#C8102E,#e8455f)"><b data-n="170" data-d="0" data-s=" M">0</b><span>iteraciones de aprendizaje por segundo (más de)</span></div>
+    <div class="kpi" style="background:linear-gradient(135deg,#B7791F,#E3A21A)"><b data-n="3983" data-d="0" data-s=" B">0</b><span>tamaño del motor en memoria</span></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:30px">
+    <div class="card f"><h3>Error cuadrático medio</h3><p class="mono" style="font-size:30px;color:var(--marino)">39.3 <span style="color:var(--oro)">→</span> 1.5 × 10⁻⁸</p><p>de la época 1 a la 400</p></div>
+    <div class="card f"><h3>Sesgo B</h3><p class="mono" style="font-size:30px;color:var(--marino)">0 <span style="color:var(--oro)">→</span> 1.000</p><p>convergencia en modo consola: 261 épocas</p></div>
+  </div>
+</section>
+
+<!-- 13 APLICACIÓN: CÓMO FUNCIONA -->
+<section class="slide" data-t="carriles">
+  <div class="etq">Aplicación de DeepAsm 64</div>
+  <h2 style="margin-bottom:6px">El motor SIMD consulta el Estatuto y el Reglamento</h2>
+  <p class="sub" style="font-size:21px;margin-bottom:22px">361 artículos del <b>Estatuto Orgánico de la UAGRM</b> y del <b>Reglamento General y de Debates del ICU</b>, convertidos en vectores de reales que el procesador compara de 4 en 4.</p>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:18px">
+    <div class="card f" style="border-top:7px solid var(--marino)"><div class="big" style="font-size:38px">1</div><h3 style="margin-top:8px">Artículos → vectores</h3><p>474 pasajes × <b>2 308</b> reales (pesos BM25: qué tan importante es cada palabra).</p></div>
+    <div class="card f" style="border-top:7px solid var(--rojo)"><div class="big" style="font-size:38px;color:var(--rojo)">2</div><h3 style="margin-top:8px">Pregunta → vector</h3><p>«¿Quiénes conforman el ICU?» se convierte en el mismo tipo de vector.</p></div>
+    <div class="card f" style="border-top:7px solid var(--verde)"><div class="big" style="font-size:38px;color:var(--verde)">3</div><h3 style="margin-top:8px">Producto punto SIMD</h3><p><span class="mono">mulps</span> + <span class="mono">addps</span>: 4 multiplicaciones por instrucción en un registro XMM.</p></div>
+    <div class="card f" style="border-top:7px solid var(--oro)"><div class="big" style="font-size:38px;color:var(--oro)">4</div><h3 style="margin-top:8px">IA local responde</h3><p>Ollama redacta la respuesta <b>citando el artículo</b>, sin internet.</p></div>
+  </div>
+  <div class="f" style="display:grid;grid-template-columns:1.1fr 1fr;gap:26px;margin-top:26px;align-items:center">
+    <div class="codigo" style="height:auto;padding:14px 0;font-size:19px">
+<div><span class="l">.bloque:</span></div><div>    <span class="k">movaps</span>  <span class="r">xmm1</span>, [<span class="r">rsi</span>]      <span class="c">; 4 pesos del artículo</span></div><div>    <span class="k">mulps</span>   <span class="r">xmm1</span>, [<span class="r">rdi</span>]      <span class="c">; × 4 pesos de la pregunta</span></div><div>    <span class="k">addps</span>   <span class="r">xmm0</span>, <span class="r">xmm1</span>       <span class="c">; suma en 4 carriles</span></div><div>    <span class="k">add</span>     <span class="r">rsi</span>, 16 / <span class="k">add</span> <span class="r">rdi</span>, 16</div><div>    <span class="k">dec</span>     <span class="r">rdx</span> / <span class="k">jnz</span> <span class="l">.bloque</span></div>
+    </div>
+    <div>
+      <div class="sub" style="font-size:17px;margin-bottom:8px">XMM0 · 4 carriles de 32 bits sumando a la vez</div>
+      <div id="carriles" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"></div>
+      <div class="formula" style="margin-top:12px;font-size:20px" id="carrilTot">puntaje = a + b + c + d</div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 DEMO NORMATIVA -->
+<section class="slide" data-t="normas">
+  <div class="etq">Demostración · Consulta normativa</div>
+  <h2 style="margin-bottom:10px">Pregúntale al Estatuto y al Reglamento</h2>
+  <div style="display:grid;grid-template-columns:1.45fr 1fr;gap:26px">
+    <div>
+      <div style="display:flex;gap:10px"><input id="nQ" class="num" style="flex:1;width:auto;font:500 22px In" placeholder="Escribe una pregunta…" value="¿Quiénes conforman el ICU?"><button class="btn rojo" id="nGo">Consultar</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+        <button class="btn sec nq" style="font-size:15px;padding:8px 12px">¿Cuánto tiempo tiene un consejero para hacer uso de la palabra?</button>
+        <button class="btn sec nq" style="font-size:15px;padding:8px 12px">¿Cuál es el quórum para sesionar?</button>
+        <button class="btn sec nq" style="font-size:15px;padding:8px 12px">¿La universidad es gratuita?</button>
+        <button class="btn sec nq" style="font-size:15px;padding:8px 12px">Artículo 38 del Estatuto</button>
+      </div>
+      <div class="chat" id="nRes" style="height:520px;font-size:17px"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="panel"><div class="estado" id="nIA"><i></i><span>Buscando IA local…</span></div></div>
+      <div class="regs">
+        <div class="rv"><small>PASAJES COMPARADOS</small><b id="nN">474</b></div>
+        <div class="rv"><small>REALES POR VECTOR</small><b id="nD">2 308</b></div>
+        <div class="rv"><small>MULTIPLICACIONES</small><b id="nMul">—</b></div>
+        <div class="rv"><small>TIEMPO DE BÚSQUEDA</small><b id="nMs">—</b></div>
+      </div>
+      <div class="panel"><small class="sub" style="font-size:15px;font-weight:700">MONITOR · CONSULTAS: <span id="nCont">0</span></small>
+        <div id="nTop" style="margin-top:8px;font-size:16px"></div>
+        <div id="nUlt" style="margin-top:8px;font-size:14px;color:var(--tenue);line-height:1.5"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 CONCLUSIONES -->
+<section class="slide">
+  <div class="etq">Conclusiones</div>
+  <h2 style="margin-bottom:36px">Lo que demostramos</h2>
+  <div class="check f">Una neurona puede aprender usando solo instrucciones SSE escalares en ensamblador, sin librerías.</div>
+  <div class="check f">Ver W y B en IEEE 754 hace visible el aprendizaje: el exponente y la mantisa cambian época tras época.</div>
+  <div class="check f">El motor es muy rápido: unos 12 ciclos por iteración y menos de 4 KB en memoria.</div>
+  <div class="check f">La página web lleva el proyecto al celular y genera la prueba de escritorio para estudiar.</div>
+  <div class="check f">El mismo motor sirve para algo real: consultar el Estatuto Orgánico y el Reglamento de Debates con SIMD (mulps, addps) y una IA local que cita artículos.</div>
+</section>
+
+<!-- 15 GRACIAS -->
+<section class="slide" data-t="fin">
+  <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:50px;align-items:center;height:100%;padding-bottom:40px">
+    <div>
+      <div class="badge" style="margin-bottom:26px"><small>PROYECTO N.º</small><b>123</b></div>
+      <h1 style="font-size:96px">¡Gracias!</h1>
+      <p class="sub" style="font-size:30px;margin:10px 0 34px">¿Preguntas?</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 24px">
+        <div class="rv f"><small>LÍDER · FULL-STACK</small><b style="font:700 19px In">Carballo Lopez Cristopher Naid</b></div>
+        <div class="rv f"><small>LOGÍSTICA · GIT</small><b style="font:700 19px In">Azurduy Zambrana Angel Moisés</b></div>
+        <div class="rv f"><small>DOCUMENTACIÓN · EXPOSICIÓN</small><b style="font:700 19px In">Guzmán Colque Ruth Esther</b></div>
+        <div class="rv f"><small>LOGÍSTICA · DESARROLLO</small><b style="font:700 19px In">Magne Manzano Víctor Alejandro</b></div>
+        <div class="rv f"><small>DOCUMENTACIÓN · IA</small><b style="font:700 19px In">Rosa Cruz José María</b></div>
+        <div class="rv f" style="background:var(--marino)"><small style="color:#cbd6ea">TUTOR</small><b style="font:700 19px In;color:#fff">MSc. Ing. Valentín Guzmán Flores</b></div>
+      </div>
+    </div>
+    <div style="text-align:center">
+      <img src="{{IMG_logo}}" class="logoP" style="width:330px">
+      <img src="{{IMG_qr}}" style="width:200px;margin-top:10px;border:1.5px solid var(--borde);border-radius:14px;padding:8px">
+    </div>
+  </div>
+</section>
+
+<div class="pie" id="pie"><span>DeepAsm 64 · Proyecto N.º 123 · Programación Ensamblador · FICCT – UAGRM</span><img src="{{IMG_escudo}}"></div>
+<div id="num"></div>
+</div></div>
+<div id="barra"></div>
+<div id="ayuda">← → avanzar · F pantalla completa</div>
+
+<script>
+// ===== normativa (Estatuto Orgánico + Reglamento de Debates) =====
+const NORMAS = {{NORMAS_JSON}};
+{{VECTORIZAR_JS}}
+// ================= utilidades IEEE 754 =================
+const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
+const bitsDe = v => { f32[0] = v; return u32[0] >>> 0; };
+const deBits = b => { u32[0] = b >>> 0; return f32[0]; };
+const hex = v => bitsDe(v).toString(16).toUpperCase().padStart(8, "0");
+const memoria = v => hex(v).match(/../g).reverse().join(" ");
+const fr = Math.fround;
+const fmt = (v, d = 6) => (Math.abs(v) < 1e-4 && v !== 0) ? v.toExponential(2) : v.toFixed(d);
+
+// ================= navegación =================
+const S = [...document.querySelectorAll(".slide")];
+let i = 0;
+function escalar() {
+  const e = document.getElementById("escena"), k = Math.min(innerWidth / 1600, innerHeight / 900);
+  e.style.transform = `translate(${(innerWidth - 1600 * k) / 2}px,${(innerHeight - 900 * k) / 2}px) scale(${k})`;
+}
+addEventListener("resize", escalar); escalar();
+["vp", "escena"].forEach(id => { const el = document.getElementById(id); el.addEventListener("scroll", () => { el.scrollLeft = 0; el.scrollTop = 0; }); });
+function mostrar(n) {
+  S.forEach((s, k) => { s.classList.toggle("activa", k === n); s.classList.toggle("antes", k < n); });
+  i = n;
+  document.getElementById("barra").style.width = (100 * (n + 1) / S.length) + "%";
+  document.getElementById("num").textContent = (n + 1) + " / " + S.length;
+  document.getElementById("pie").style.display = (n === 0 || n === S.length - 1) ? "none" : "flex";
+  document.getElementById("num").style.display = (n === 0) ? "none" : "block";
+  const t = S[n].dataset.t; if (t && ENTRAR[t]) ENTRAR[t]();
+  location.hash = n + 1;
+}
+const frags = s => [...s.querySelectorAll(".f")];
+function avanzar() {
+  const pend = frags(S[i]).filter(x => !x.classList.contains("v"));
+  if (pend.length) { pend[0].classList.add("v"); return; }
+  if (i < S.length - 1) mostrar(i + 1);
+}
+function retroceder() {
+  const hechos = frags(S[i]).filter(x => x.classList.contains("v"));
+  if (hechos.length) { hechos[hechos.length - 1].classList.remove("v"); return; }
+  if (i > 0) { mostrar(i - 1); frags(S[i]).forEach(x => x.classList.add("v")); }
+}
+addEventListener("keydown", e => {
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); avanzar(); }
+  if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); retroceder(); }
+  if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  if (e.key === "Home") mostrar(0);
+  if (e.key === "End") mostrar(S.length - 1);
+});
+document.getElementById("escena").addEventListener("click", e => {
+  if (e.target.closest("button,input,select,textarea,.bit,.reg,a,canvas,.chat")) return;
+  avanzar();
+});
+
+// ================= 1. portada: lluvia de bits =================
+(() => {
+  const c = document.getElementById("bits"), g = c.getContext("2d");
+  const cols = Array.from({ length: 64 }, () => Math.random() * 900);
+  setInterval(() => {
+    if (i !== 0) return;
+    g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(0, 0, 1600, 900);
+    g.font = "700 20px Mono";
+    cols.forEach((y, k) => {
+      const col = ["#1E5AC8", "#C82828", "#1E8C3C", "#0B2E5C"][k % 4];
+      g.fillStyle = col; g.fillText(Math.random() < .5 ? "0" : "1", k * 25 + 4, y);
+      cols[k] = y > 900 + Math.random() * 400 ? 0 : y + 24;
+    });
+  }, 70);
+})();
+
+// ================= 4. registros =================
+document.querySelectorAll(".reg").forEach(r => r.addEventListener("click", () => {
+  document.getElementById("regInfo").textContent = r.dataset.txt;
+}));
+
+// ================= 5. IEEE 754 =================
+const ieeeBits = document.getElementById("ieeeBits");
+let ieeeV = 2.5;
+function pintarIEEE(v, animar) {
+  ieeeV = fr(v); const b = bitsDe(ieeeV);
+  if (!ieeeBits.children.length) for (let k = 31; k >= 0; k--) {
+    const d = document.createElement("div"); d.className = "bit " + (k === 31 ? "s" : k >= 23 ? "e" : "m"); d.dataset.k = k;
+    d.onclick = () => { pintarIEEE(deBits(bitsDe(ieeeV) ^ (1 << k)), [k]); document.getElementById("ieeeIn").value = +ieeeV.toPrecision(8); };
+    ieeeBits.appendChild(d);
+  }
+  [...ieeeBits.children].forEach(d => {
+    const k = +d.dataset.k, on = (b >>> k) & 1;
+    if (d.textContent !== String(on) && animar) { d.classList.remove("flip"); void d.offsetWidth; d.classList.add("flip"); }
+    d.textContent = on; d.classList.toggle("cero", !on);
+  });
+  const s = b >>> 31, e = (b >>> 23) & 255, m = b & 0x7FFFFF;
+  document.getElementById("ieeeHex").textContent = hex(ieeeV);
+  document.getElementById("ieeeMem").textContent = memoria(ieeeV);
+  document.getElementById("dS").textContent = s + (s ? "  → negativo" : "  → positivo");
+  document.getElementById("dE").textContent = e === 0 ? "0 (cero / subnormal)" : `${e} − 127 = ${e - 127}`;
+  document.getElementById("dM").textContent = e === 0 ? "0." + (m / 2 ** 23).toFixed(6).slice(2) : (1 + m / 2 ** 23).toFixed(7);
+  document.getElementById("dF").innerHTML = e === 0 && m === 0 ? "valor = 0" :
+    `valor = (−1)<sup>${s}</sup> × ${(1 + m / 2 ** 23).toFixed(7)} × 2<sup>${e - 127}</sup> = <b style="color:var(--rojo)">${+ieeeV.toPrecision(8)}</b>`;
+}
+document.getElementById("ieeeIn").addEventListener("input", e => { const v = parseFloat(e.target.value); if (!isNaN(v)) pintarIEEE(v, true); });
+document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { document.getElementById("ieeeIn").value = b.dataset.v; pintarIEEE(+b.dataset.v, true); });
+pintarIEEE(2.5);
+
+// ================= 7. código paso a paso =================
+const COD = [
+  [".bucle:", null],
+  ["    movss   xmm0, [rsi + rcx*4]", "XMM0 = X[i]"],
+  ["    movss   xmm5, [m_obj]", "XMM5 = 2.5"],
+  ["    mulss   xmm5, xmm0", "XMM5 = 2.5 · X"],
+  ["    addss   xmm5, [b_obj]", "Y real = 2.5·X + 1"],
+  ["    movss   xmm3, xmm0", "XMM3 = X"],
+  ["    mulss   xmm3, xmm1", "XMM3 = X · W"],
+  ["    addss   xmm3, xmm2", "Ŷ = X·W + B"],
+  ["    movss   xmm6, xmm5", "XMM6 = Y real"],
+  ["    subss   xmm6, xmm3", "Error = Y − Ŷ"],
+  ["    movss   xmm7, xmm4", "XMM7 = α"],
+  ["    mulss   xmm7, xmm6", "XMM7 = α · Error"],
+  ["    addss   xmm2, xmm7", "B = B + α·Error"],
+  ["    mulss   xmm7, xmm0", "XMM7 = α·Error·X"],
+  ["    addss   xmm1, xmm7", "W = W + α·Error·X"],
+  ["    inc     rcx", "i = i + 1"],
+  ["    cmp     rcx, N_DATOS", "compara i con 5"],
+  ["    jl      .bucle", "¿i < 5? → repetir"],
+];
+const RNOM = ["RCX", "XMM0", "XMM1", "XMM2", "XMM3", "XMM4", "XMM5", "XMM6", "XMM7"];
+const RDESC = { RCX: "índice i", XMM0: "X", XMM1: "W peso", XMM2: "B sesgo", XMM3: "Ŷ", XMM4: "α", XMM5: "Y real", XMM6: "Error", XMM7: "Δ" };
+let cR, cPc, cTimer = null;
+function colorear(t) {
+  return t.replace(/(;.*)$/, '<span class="c">$1</span>')
+    .replace(/\b(movss|mulss|addss|subss|inc|cmp|jl)\b/g, '<span class="k">$1</span>')
+    .replace(/\b(xmm\d|rcx|rsi)\b/g, '<span class="r">$1</span>')
+    .replace(/^(\.bucle:)/, '<span class="l">$1</span>');
+}
+const codEl = document.getElementById("codigo");
+codEl.innerHTML = COD.map((l, k) => `<div><span class="n">${k + 36}</span>${colorear(l[0])}</div>`).join("");
+function cIni() { cR = { RCX: 0, XMM0: 0, XMM1: 0, XMM2: 0, XMM3: 0, XMM4: fr(0.01), XMM5: 0, XMM6: 0, XMM7: 0 }; cPc = 0; cPintar([]); }
+function cPintar(cambios) {
+  [...codEl.children].forEach((d, k) => d.classList.toggle("on", k === cPc));
+  document.getElementById("cI").textContent = "i = " + cR.RCX;
+  document.getElementById("cDesc").textContent = COD[cPc][1] || "inicio del bucle";
+  document.getElementById("cRegs").innerHTML = RNOM.map(n => {
+    const v = cR[n], val = n === "RCX" ? String(v) : fmt(v, 4), hx = n === "RCX" ? "" : hex(v);
+    return `<div class="rv ${cambios.includes(n) ? "cambio" : ""}"><small>${n} · ${RDESC[n]}</small><b>${val}</b><em>${hx}</em></div>`;
+  }).join("");
+}
+function cPaso() {
+  const X = [0, 1, 2, 3, 4], r = cR; let ch = [];
+  switch (cPc) {
+    case 1: r.XMM0 = fr(X[r.RCX]); ch = ["XMM0"]; break;
+    case 2: r.XMM5 = fr(2.5); ch = ["XMM5"]; break;
+    case 3: r.XMM5 = fr(r.XMM5 * r.XMM0); ch = ["XMM5"]; break;
+    case 4: r.XMM5 = fr(r.XMM5 + 1); ch = ["XMM5"]; break;
+    case 5: r.XMM3 = r.XMM0; ch = ["XMM3"]; break;
+    case 6: r.XMM3 = fr(r.XMM3 * r.XMM1); ch = ["XMM3"]; break;
+    case 7: r.XMM3 = fr(r.XMM3 + r.XMM2); ch = ["XMM3"]; break;
+    case 8: r.XMM6 = r.XMM5; ch = ["XMM6"]; break;
+    case 9: r.XMM6 = fr(r.XMM6 - r.XMM3); ch = ["XMM6"]; break;
+    case 10: r.XMM7 = r.XMM4; ch = ["XMM7"]; break;
+    case 11: r.XMM7 = fr(r.XMM7 * r.XMM6); ch = ["XMM7"]; break;
+    case 12: r.XMM2 = fr(r.XMM2 + r.XMM7); ch = ["XMM2"]; break;
+    case 13: r.XMM7 = fr(r.XMM7 * r.XMM0); ch = ["XMM7"]; break;
+    case 14: r.XMM1 = fr(r.XMM1 + r.XMM7); ch = ["XMM1"]; break;
+    case 15: r.RCX++; ch = ["RCX"]; break;
+  }
+  if (cPc === 17) { cPc = r.RCX < 5 ? 1 : 0; if (r.RCX >= 5) { r.RCX = 0; } }
+  else cPc++;
+  if (cPc === 1 && ch.length === 0) { /* salto */ }
+  cPintar(ch);
+}
+document.getElementById("cPaso").onclick = cPaso;
+document.getElementById("cReset").onclick = () => { clearInterval(cTimer); cTimer = null; document.getElementById("cAuto").textContent = "▶ Automático"; cIni(); };
+document.getElementById("cAuto").onclick = e => {
+  if (cTimer) { clearInterval(cTimer); cTimer = null; e.target.textContent = "▶ Automático"; }
+  else { cTimer = setInterval(cPaso, 650); e.target.textContent = "⏸ Pausa"; }
+};
+cIni();
+
+// ================= 8. entrenamiento en vivo =================
+const E = { W: 0, B: 0, ep: 0, hist: [], corre: false, alfa: 0.01 };
+const DX = [0, 1, 2, 3, 4], DY = DX.map(x => fr(fr(2.5 * x) + 1));
+function epoca() {
+  const a = fr(E.alfa); let s = 0;
+  for (const x of DX) {
+    const yr = fr(fr(fr(2.5) * x) + 1), yp = fr(fr(x * E.W) + E.B), er = fr(yr - yp);
+    s = fr(s + fr(er * er)); let d = fr(a * er); E.B = fr(E.B + d); d = fr(d * x); E.W = fr(E.W + d);
+  }
+  E.ep++; E.hist.push(fr(s / 5));
+}
+function miniBits(el, v) {
+  const b = bitsDe(v); let h = "";
+  for (let k = 31; k >= 0; k--) {
+    const on = (b >>> k) & 1, c = k === 31 ? "#1E5AC8" : k >= 23 ? "#C82828" : "#1E8C3C";
+    h += `<span style="background:${c};opacity:${on ? 1 : .18}"></span>`;
+  }
+  el.innerHTML = h;
+}
+function dibujarE() {
+  const c = document.getElementById("cvRecta"), g = c.getContext("2d"), W = 720, H = 470, px = x => 60 + x * 150, py = y => H - 45 - y * 33;
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = "#D5DBE5"; g.lineWidth = 1; g.font = "15px In"; g.fillStyle = "#5B6577";
+  for (let y = 0; y <= 12; y += 2) { g.beginPath(); g.moveTo(50, py(y)); g.lineTo(W - 20, py(y)); g.stroke(); g.fillText(y, 22, py(y) + 5); }
+  for (let x = 0; x <= 4; x++) g.fillText("X=" + x, px(x) - 16, H - 18);
+  g.setLineDash([8, 6]); g.strokeStyle = "#1E8C3C"; g.lineWidth = 3; g.beginPath(); g.moveTo(px(-0.2), py(2.5 * -0.2 + 1)); g.lineTo(px(4.2), py(2.5 * 4.2 + 1)); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = "#C8102E"; g.lineWidth = 5; g.beginPath(); g.moveTo(px(-0.2), py(E.W * -0.2 + E.B)); g.lineTo(px(4.2), py(E.W * 4.2 + E.B)); g.stroke();
+  DX.forEach((x, k) => { g.fillStyle = "#0B2E5C"; g.beginPath(); g.arc(px(x), py(DY[k]), 9, 0, 7); g.fill(); });
+  g.font = "700 18px In"; g.fillStyle = "#1E8C3C"; g.fillText("objetivo: Y = 2.5X + 1", 70, 40);
+  g.fillStyle = "#C8102E"; g.fillText(`neurona: Y = ${E.W.toFixed(4)}X + ${E.B.toFixed(4)}`, 70, 66);
+  document.getElementById("eEp").textContent = E.ep;
+  document.getElementById("eW").textContent = E.W.toFixed(6); document.getElementById("eWh").textContent = hex(E.W);
+  document.getElementById("eB").textContent = E.B.toFixed(6); document.getElementById("eBh").textContent = hex(E.B);
+  miniBits(document.getElementById("eWb"), E.W); miniBits(document.getElementById("eBb"), E.B);
+  const m = E.hist[E.hist.length - 1]; document.getElementById("eMse").textContent = m === undefined ? "—" : m.toExponential(2);
+  const cm = document.getElementById("cvMse"), gm = cm.getContext("2d"); gm.clearRect(0, 0, 640, 120);
+  if (E.hist.length > 1) {
+    const lo = -9, hi = 2, n = Math.max(400, E.hist.length);
+    gm.strokeStyle = "#C8102E"; gm.lineWidth = 3; gm.beginPath();
+    E.hist.forEach((v, k) => { const y = 110 - (Math.log10(Math.max(v, 1e-9)) - lo) / (hi - lo) * 100, x = 5 + k / n * 630; k ? gm.lineTo(x, y) : gm.moveTo(x, y); });
+    gm.stroke();
+  }
+}
+function bucleE() {
+  if (!E.corre) return;
+  const paso = E.ep < 30 ? 1 : E.ep < 120 ? 2 : 4;
+  for (let k = 0; k < paso && E.ep < 400; k++) epoca();
+  dibujarE();
+  if (E.ep >= 400) { E.corre = false; document.getElementById("eGo").textContent = "✓ 400 épocas"; return; }
+  setTimeout(() => requestAnimationFrame(bucleE), E.ep < 30 ? 120 : 30);
+}
+document.getElementById("eGo").onclick = () => {
+  if (E.ep >= 400) return;
+  E.corre = !E.corre; document.getElementById("eGo").textContent = E.corre ? "⏸ Pausa" : "▶ Continuar"; bucleE();
+};
+document.getElementById("eReset").onclick = () => { Object.assign(E, { W: 0, B: 0, ep: 0, hist: [], corre: false }); document.getElementById("eGo").textContent = "▶ Entrenar"; dibujarE(); };
+document.getElementById("eAlfa").onchange = e => { E.alfa = +e.target.value; document.getElementById("eReset").onclick(); };
+
+// ================= 9. prueba de escritorio (datos del simulador web) =================
+const PASOS = [
+  ["mov rax, 2500", { RAX: "00000000000009C4" }],
+  ["cvtsi2ss xmm0, rax", { XMM0: "451C4000 (2500)" }],
+  ["divss xmm0, [mil_f]", { XMM0: "40200000 (2.5)" }],
+  ["movss [m_obj], xmm0", null, ["m_obj", "40703C", ["00", "00", "20", "40"]]],
+  ["mov rax, 1000", { RAX: "00000000000003E8" }],
+  ["cvtsi2ss xmm0, rax", { XMM0: "447A0000 (1000)" }],
+  ["divss xmm0, [mil_f]", { XMM0: "3F800000 (1)" }],
+  ["movss [b_obj], xmm0", null, ["b_obj", "407040", ["00", "00", "80", "3F"]]],
+  ["mov rax, 10000", { RAX: "0000000000002710" }],
+  ["cvtsi2ss xmm0, rax", { XMM0: "461C4000 (10000)" }],
+  ["divss xmm0, [millon_f]", { XMM0: "3C23D70A (0.01)" }],
+  ["movss [alfa], xmm0", null, ["alfa", "407038", ["0A", "D7", "23", "3C"]]],
+];
+const MEM0 = [["alfa", 0x407038], ["", 0x407039], ["", 0x40703A], ["", 0x40703B], ["m_obj", 0x40703C], ["", 0x40703D], ["", 0x40703E], ["", 0x40703F], ["b_obj", 0x407040], ["", 0x407041], ["", 0x407042], ["", 0x407043]];
+let pK = 0, pTimer = null;
+function pIni() {
+  pK = 0;
+  document.querySelector("#pReg tbody").innerHTML = "";
+  document.querySelector("#pMem tbody").innerHTML = MEM0.map(([v, d]) => `<tr><td class="rojo" style="font-family:In">${v}</td><td>0x${d.toString(16).toUpperCase()}</td><td data-d="${d}">00</td></tr>`).join("");
+  document.getElementById("pIns").textContent = "—";
+}
+function pPaso() {
+  if (pK >= PASOS.length) return;
+  const [ins, regs, mem] = PASOS[pK++];
+  document.getElementById("pIns").innerHTML = `<span class="mono">${ins}</span>`;
+  document.querySelectorAll("#pReg td.nuevo,#pMem td.nuevo").forEach(t => t.classList.remove("nuevo"));
+  if (regs) {
+    const tb = document.querySelector("#pReg tbody");
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${pK}</td><td class="${regs.RAX ? "nuevo" : ""}">${regs.RAX || ""}</td><td class="${regs.XMM0 ? "nuevo" : ""}">${regs.XMM0 || ""}</td>`;
+    tb.appendChild(tr); while (tb.children.length > 8) tb.removeChild(tb.firstChild);
+  }
+  if (mem) {
+    const base = parseInt(mem[1], 16);
+    mem[2].forEach((b, k) => { const td = document.querySelector(`#pMem td[data-d="${base + k}"]`); td.textContent = b; td.classList.add("rojo", "nuevo"); });
+  }
+}
+document.getElementById("pPaso").onclick = pPaso;
+document.getElementById("pReset").onclick = () => { clearInterval(pTimer); pTimer = null; document.getElementById("pAuto").textContent = "▶ Automático"; pIni(); };
+document.getElementById("pAuto").onclick = e => {
+  if (pTimer) { clearInterval(pTimer); pTimer = null; e.target.textContent = "▶ Automático"; }
+  else { pTimer = setInterval(() => { pPaso(); if (pK >= PASOS.length) { clearInterval(pTimer); pTimer = null; e.target.textContent = "▶ Automático"; } }, 1100); e.target.textContent = "⏸ Pausa"; }
+};
+pIni();
+
+// ================= 12. contadores =================
+function contar() {
+  document.querySelectorAll(".kpi b").forEach(b => {
+    const fin = +b.dataset.n, d = +b.dataset.d, suf = b.dataset.s || "", t0 = performance.now();
+    const paso = t => { const p = Math.min(1, (t - t0) / 1600), e = 1 - Math.pow(1 - p, 3);
+      b.textContent = (fin * e).toFixed(d).replace(/\B(?=(\d{3})+(?!\d))/g, d ? "" : " ") + suf; if (p < 1) requestAnimationFrame(paso); };
+    requestAnimationFrame(paso);
+  });
+}
+
+const OLLAMA = "http://localhost:11434";
+// ================= 13. carriles SIMD =================
+let carrilT = null;
+function animarCarriles() {
+  const el = document.getElementById("carriles"); clearInterval(carrilT);
+  const suma = [0, 0, 0, 0]; let pasos = 0;
+  el.innerHTML = [0, 1, 2, 3].map(k => `<div class="rv" id="cr${k}" style="text-align:center"><small>CARRIL ${k}</small><b>0.00</b></div>`).join("");
+  carrilT = setInterval(() => {
+    if (i !== S.findIndex(s => s.dataset.t === "carriles")) return;
+    for (let k = 0; k < 4; k++) {
+      const a = Math.random() < .35 ? Math.random() * 2 : 0, q = Math.random() < .3 ? 1 : 0;
+      suma[k] = fr(suma[k] + fr(a * q));
+      const c = document.getElementById("cr" + k); c.querySelector("b").textContent = suma[k].toFixed(2);
+      c.classList.remove("cambio"); void c.offsetWidth; if (a * q) c.classList.add("cambio");
+    }
+    pasos++;
+    document.getElementById("carrilTot").textContent = `bloque ${pasos}/577 · puntaje = ${suma.map(x => x.toFixed(2)).join(" + ")} = ${(suma[0] + suma[1] + suma[2] + suma[3]).toFixed(2)}`;
+    if (pasos >= 577) { pasos = 0; suma.fill(0); }
+  }, 260);
+}
+
+// ================= 14. consulta normativa (búsqueda en el navegador) =================
+let NM = null;
+function prepararNormas() {
+  if (NM) return NM;
+  const t0 = performance.now();
+  const M = crearModelo(NORMAS);
+  const idx = new Float32Array(M.pasajes.length * M.D);
+  M.pasajes.forEach((p, k) => idx.set(vectorArticulo(textoPasaje(NORMAS, p), M), k * M.D));
+  NM = { M, idx, n: M.pasajes.length, cont: 0, art: {}, ult: [] };
+  console.log("índice normativo listo en", (performance.now() - t0).toFixed(0), "ms");
+  return NM;
+}
+const docN = a => a.sigla === "EO" ? "Estatuto" : "Reglamento";
+const SIS_N = "Respondes preguntas sobre el Estatuto Orgánico de la UAGRM y el Reglamento General y de Debates del ICU. Responde en español, en máximo 5 líneas, usando SOLO los artículos dados y citando (Estatuto, Art. N) o (Reglamento, Art. N). Si no está en los artículos, dilo.";
+let iaOk = false, iaModelo = "qwen2.5:3b";
+async function estadoNormIA() {
+  const el = document.getElementById("nIA");
+  try {
+    const j = await (await fetch(OLLAMA + "/api/tags", { signal: AbortSignal.timeout(2500) })).json();
+    const ms = (j.models || []).map(m => m.name).filter(n => !n.includes("embed"));
+    iaOk = ms.length > 0; iaModelo = ms.find(m => m.startsWith("qwen2.5")) || ms[0] || iaModelo;
+    el.className = "estado " + (iaOk ? "ok" : "no"); el.querySelector("span").textContent = iaOk ? "IA local conectada · " + iaModelo : "Ollama sin modelos (ollama pull qwen2.5:1.5b)";
+  } catch { el.className = "estado no"; el.querySelector("span").textContent = "IA local no encontrada: se muestran los artículos"; }
+}
+async function consultaNormas(q) {
+  q = (q || document.getElementById("nQ").value).trim(); if (q.length < 3) return;
+  document.getElementById("nQ").value = q;
+  const N = prepararNormas(), { M, idx, n } = N;
+  const t0 = performance.now();
+  let top = reordenar(q, buscar(vectorPregunta(q, M), idx, n, M.D, 40), M, NORMAS, 4);
+  const d = articuloDirecto(q, NORMAS); if (d !== null) top = [{ i: d, s: 99 }, ...top.filter(t => t.i !== d)].slice(0, 4);
+  const ms = performance.now() - t0;
+  document.getElementById("nMs").textContent = ms.toFixed(1) + " ms";
+  document.getElementById("nMul").textContent = (n * M.D).toLocaleString("es-BO");
+  const arts = top.map(t => NORMAS[t.i]);
+  N.cont++; arts.slice(0, 2).forEach(a => { const k = docN(a) + " Art. " + a.num; N.art[k] = (N.art[k] || 0) + 1; });
+  N.ult.unshift(q); N.ult = N.ult.slice(0, 3);
+  document.getElementById("nCont").textContent = N.cont;
+  const mx = Math.max(...Object.values(N.art));
+  document.getElementById("nTop").innerHTML = Object.entries(N.art).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) =>
+    `<div style="display:grid;grid-template-columns:170px 1fr 24px;gap:8px;align-items:center;margin:4px 0"><span>${k}</span><div style="background:#EAF0F8;border-radius:6px;height:12px"><div style="width:${100 * v / mx}%;background:var(--marino);height:12px;border-radius:6px;transition:width .6s"></div></div><b>${v}</b></div>`).join("");
+  document.getElementById("nUlt").innerHTML = N.ult.map(u => "• " + u).join("<br>");
+  const box = document.getElementById("nRes");
+  box.innerHTML = `<div class="msg yo">${q.replace(/</g, "&lt;")}</div>` + (iaOk ? `<div class="msg ia" id="nAns">Redactando con la IA local…</div>` : "") +
+    arts.map((a, k) => `<div class="msg ia f v" style="border-left:5px solid ${a.sigla === "EO" ? "var(--marino)" : "var(--rojo)"};animation:none"><b style="color:var(--marino)">${docN(a)} — Art. ${a.num}${a.nombre ? " (" + a.nombre + ")" : ""}</b><br><span style="font-size:14px;color:var(--tenue)">${[a.capitulo, a.seccion].filter(Boolean).join(" · ")}</span><br>${a.texto.slice(0, k ? 260 : 650)}${a.texto.length > (k ? 260 : 650) ? "…" : ""}</div>`).join("");
+  if (!iaOk) return;
+  const ctx = arts.slice(0, 3).map(a => `[${a.doc}, Art. ${a.num}${a.nombre ? " (" + a.nombre + ")" : ""}]\n${a.texto.slice(0, 1300)}`).join("\n\n");
+  try {
+    const r = await fetch(OLLAMA + "/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: iaModelo, stream: true, options: { temperature: 0.2 }, messages: [{ role: "system", content: SIS_N }, { role: "user", content: "Artículos:\n" + ctx + "\n\nPregunta: " + q }] }) });
+    const rd = r.body.getReader(), dec = new TextDecoder(); let txt = "", buf = "";
+    for (;;) { const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); const ls = buf.split("\n"); buf = ls.pop();
+      for (const l of ls) if (l.trim()) { txt += JSON.parse(l).message?.content || ""; document.getElementById("nAns").textContent = txt; } }
+  } catch { document.getElementById("nAns").textContent = "No se pudo conectar con Ollama."; }
+}
+document.getElementById("nGo").onclick = () => consultaNormas();
+document.getElementById("nQ").addEventListener("keydown", e => { if (e.key === "Enter") consultaNormas(); });
+document.querySelectorAll(".nq").forEach(b => b.onclick = () => consultaNormas(b.textContent));
+
+// ================= entradas a diapositivas =================
+const ENTRAR = {
+  entrena: () => { dibujarE(); if (E.ep === 0 && !E.corre) setTimeout(() => { if (i === S.findIndex(s => s.dataset.t === "entrena") && E.ep === 0) document.getElementById("eGo").click(); }, 900); },
+  kpi: contar,
+  carriles: animarCarriles,
+  normas: () => { estadoNormIA(); setTimeout(() => { prepararNormas(); if (!document.getElementById("nRes").innerHTML) consultaNormas(); }, 400); },
+};
+const h = parseInt(location.hash.slice(1)); mostrar(h > 0 && h <= S.length ? h - 1 : 0);
+</script>
+</body>
+</html>
