@@ -1,0 +1,11 @@
+// Archivo original: web/app/api/bench/route.js
+// (copia en texto; el archivo que se edita y ejecuta es el original)
+
+import { llamarMotor } from "@/lib/motor";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request) {
+  const { epocas } = await request.json();
+  return llamarMotor("/bench", { epocas });
+}

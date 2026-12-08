@@ -1,0 +1,545 @@
+// Archivo original: docs/documentacion/parte4.tex
+// (copia en texto; el archivo que se edita y ejecuta es el original)
+
+% ============================================================
+\section{METODOLOGÍA.}
+% ============================================================
+
+\subsection{Enfoque Metodológico de Construcción.}
+
+El desarrollo sigue un enfoque \textbf{iterativo e incremental por
+módulos}. Cada archivo \texttt{.asm} se implementa, ensambla y prueba de
+forma aislada antes de integrarse al programa principal. Esto reduce el
+riesgo propio de la programación a bajo nivel, donde un error de registro o
+de máscara de bits es difícil de depurar si todo se integra a la vez. La
+plataforma web se construye después, sobre un motor ya validado, y se
+despliega al final en la nube.
+
+\subsection{Tecnologías y Entorno de Desarrollo.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Herramientas y tecnologías utilizadas}
+\label{tab:tecnologias}
+\begin{tabular}{|p{0.28\textwidth}|p{0.62\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Herramienta} & \textbf{Uso en el proyecto} \\
+\hline
+NASM & Ensamblador con sintaxis Intel para los cinco módulos \texttt{.asm}. \\ \hline
+GNU \texttt{ld} y Make & Enlazado del ejecutable ELF64 y automatización de la compilación. \\ \hline
+GDB & Inspección de registros XMM y de propósito general durante las pruebas. \\ \hline
+Linux x86-64 (Ubuntu) & Sistema operativo del motor; \textit{syscalls} para teclado, pantalla y reloj. \\ \hline
+Visual Studio Code & Editor, con conexión a WSL y al servidor por SSH. \\ \hline
+Node.js y Express & Servidor puente entre la web y el motor. \\ \hline
+Next.js y React & Página web responsive con rutas de servidor. \\ \hline
+Recharts, Framer Motion y Lucide & Gráficas interactivas, animaciones e íconos de la web. \\ \hline
+draw.io & Diagramas de arquitectura, flujo, clases, secuencia, casos de uso, datos y despliegue. \\ \hline
+Supabase (PostgreSQL) & Historial de entrenamientos y benchmarks. \\ \hline
+AWS EC2 & Máquina virtual Linux x86-64 donde corre el motor. \\ \hline
+Vercel & Publicación de la página web con HTTPS. \\ \hline
+Git y GitHub & Control de versiones y trabajo colaborativo. \\ \hline
+\LaTeX{} y Word & Documentación técnica del proyecto. \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Fases de Construcción y Validación.}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm]
+    \foreach \i/\x/\y/\t/\c in {0/0/0/{Fase 1\\ Aritmética SSE}/blue,
+                          1/3.9/0/{Fase 2\\ Forward y gradiente}/teal,
+                          2/7.8/0/{Fase 3\\ Decodificador IEEE 754}/purple,
+                          3/11.7/0/{Fase 4\\ Consola y RDTSC}/orange,
+                          4/11.7/-2.3/{Fase 5\\ Modos JSON y bench}/brown,
+                          5/7.8/-2.3/{Fase 6\\ Puente y web}/cyan,
+                          6/3.9/-2.3/{Fase 7\\ Despliegue en la nube}/green,
+                          7/0/-2.3/{Fase 8\\ Ensayo general}/red} {
+        \node[nodo=\c, text width=2.7cm, minimum height=1.5cm, font=\footnotesize] (f\i) at (\x,\y) {\t};
+    }
+    \draw[flecha] (f0) -- (f1);
+    \draw[flecha] (f1) -- (f2);
+    \draw[flecha] (f2) -- (f3);
+    \draw[flecha] (f3) -- (f4);
+    \draw[flecha] (f4) -- (f5);
+    \draw[flecha] (f5) -- (f6);
+    \draw[flecha] (f6) -- (f7);
+\end{tikzpicture}
+\caption{Fases de construcción y validación de DeepAsm 64.}
+\label{fig:fases}
+\end{figure}
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Aritmética escalar SSE:} validar \texttt{movss},
+    \texttt{addss} y \texttt{mulss} con casos numéricos conocidos.
+    \item \textbf{Forward pass y gradiente:} verificar que el Perceptrón
+    converge hacia funciones lineales conocidas ($Y = mX + b$).
+    \item \textbf{Decodificador IEEE~754:} contrastar los bits extraídos por
+    el programa con la representación calculada de forma independiente.
+    \item \textbf{Consola y RDTSC:} integrar colores ANSI, los modos paso a
+    paso y continuo, y el conteo de ciclos.
+    \item \textbf{Modos JSON y benchmark:} producir la salida que consume la
+    web y la medición de velocidad.
+    \item \textbf{Puente y web:} construir el servidor Node.js y la página
+    Next.js, y probar el recorrido completo en celular y computadora.
+    \item \textbf{Despliegue en la nube:} configurar Supabase, AWS EC2 y
+    Vercel siguiendo la guía de la Sección~\ref{sec:guia}.
+    \item \textbf{Ensayo general:} practicar la demostración completa,
+    cronometrando la interacción con el jurado.
+\end{enumerate}
+
+% ============================================================
+\section{GUÍA DE DEMOSTRACIÓN EN LA FERIA.}
+% ============================================================
+
+\subsection{Demostración en Consola.}
+
+\begin{enumerate}[leftmargin=*]
+    \item Ejecutar \texttt{./deepasm64} en la laptop.
+    \item Presionar \texttt{ENTER} época por época y señalar cómo cambian los
+    bits del exponente (rojo) y de la mantisa (verde) del registro XMM1.
+    \item Mostrar la línea de complemento a 2 y compararla con el bit de signo
+    de IEEE~754.
+    \item Escribir \texttt{r} y \texttt{ENTER} para el modo continuo: el motor
+    entrena hasta que el MSE baja de $10^{-6}$ y termina en 261 épocas.
+\end{enumerate}
+
+\subsection{Demostración Interactiva con el Celular del Jurado.}
+
+\begin{enumerate}[leftmargin=*]
+    \item El jurado escanea el código QR de la página.
+    \item En \textit{Entrenar} elige una función (por ejemplo,
+    $Y = 3X - 2$) y observa los registros y las gráficas.
+    \item En \textit{IEEE~754} toca bits para entender cómo se guarda un
+    número decimal.
+    \item En \textit{Velocidad} mide 1\,000\,000 de épocas (5\,000\,000 de
+    iteraciones) con RDTSC.
+\end{enumerate}
+
+% ============================================================
+\section{RESULTADOS Y ANÁLISIS.}
+% ============================================================
+
+Todos los resultados de esta sección provienen de la ejecución real del
+binario \texttt{deepasm64}, con la función objetivo $Y = 2.5X + 1.0$,
+entradas $X \in \{0,1,2,3,4\}$, $\alpha = 0.01$ y parámetros iniciales
+$W = B = 0$.
+
+\subsection{Convergencia del Entrenamiento.}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.9\textwidth, height=6.2cm,
+    xlabel={Época}, ylabel={Valor del parámetro},
+    xmin=-10, xmax=400, ymin=0, ymax=2.9,
+    grid=both, grid style={line width=.1pt, draw=gray!25},
+    legend style={at={(0.97,0.62)}, anchor=east, font=\small, fill=white},
+    every axis plot/.append style={very thick},
+]
+\addplot[color=expo, mark=*, mark size=1.6pt] coordinates {
+ (0,0) (1,0.761) (2,1.293) (3,1.664) (5,2.105) (10,2.455) (20,2.520)
+ (40,2.516) (60,2.512) (80,2.509) (100,2.506) (150,2.503) (200,2.501)
+ (300,2.500) (400,2.500)};
+\addlegendentry{Peso $W$ (XMM1)}
+\addplot[color=mant, mark=square*, mark size=1.6pt] coordinates {
+ (0,0) (1,0.276) (2,0.469) (3,0.604) (5,0.766) (10,0.899) (20,0.934)
+ (40,0.952) (60,0.964) (80,0.974) (100,0.981) (150,0.991) (200,0.996)
+ (300,0.999) (400,1.000)};
+\addlegendentry{Sesgo $B$ (XMM2)}
+\addplot[dashed, thin, color=expo!60] coordinates {(0,2.5) (400,2.5)};
+\addplot[dashed, thin, color=mant!60] coordinates {(0,1.0) (400,1.0)};
+\end{axis}
+\end{tikzpicture}
+\caption{Convergencia del peso $W$ y del sesgo $B$ hacia los valores objetivo $2.5$ y $1.0$ (salida real del motor).}
+\label{fig:convergencia}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[
+    width=0.9\textwidth, height=6cm,
+    xlabel={Época}, ylabel={Error cuadrático medio},
+    xmin=0, xmax=400,
+    grid=both, grid style={line width=.1pt, draw=gray!25},
+    every axis plot/.append style={very thick},
+]
+\addplot[color=sgn, mark=*, mark size=1.6pt] coordinates {
+ (1,39.3) (2,19.2) (3,9.39) (5,2.25) (10,0.0653) (20,0.00156)
+ (40,0.000809) (60,0.000441) (80,0.000241) (100,0.000131)
+ (150,2.89e-5) (200,6.35e-6) (300,3.06e-7) (400,1.5e-8)};
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Evolución del error cuadrático medio por época (escala logarítmica).}
+\label{fig:error}
+\end{figure}
+
+\subsection{Evolución de los Bits en el Registro XMM1.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Valor del peso $W$ y su representación IEEE 754 en distintas épocas}
+\label{tab:bits_w}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Época} & \textbf{$W$ decimal} & \textbf{S} & \textbf{Exponente} & \textbf{Mantisa} \\
+\hline
+1   & 0.760912 & \texttt{0} & \texttt{01111110} & \texttt{10000101100101100100000} \\ \hline
+10  & 2.454930 & \texttt{0} & \texttt{10000000} & \texttt{00111010001110110010011} \\ \hline
+400 & 2.500069 & \texttt{0} & \texttt{10000000} & \texttt{01000000000000100100000} \\ \hline
+Objetivo & 2.500000 & \texttt{0} & \texttt{10000000} & \texttt{01000000000000000000000} \\ \hline
+\end{tabular}
+\end{table}
+
+En la época 1 el exponente es $126$ ($W < 1$); en cuanto $W$ entra al
+intervalo $[2,4)$ el exponente se fija en $128$ y, desde ahí, todo el ajuste
+fino ocurre en la mantisa. En la época 400 solo difieren tres bits de la
+mantisa respecto del valor objetivo exacto.
+
+\subsection{Rendimiento Medido con RDTSC.}
+
+La Tabla~\ref{tab:bench} resume el modo \texttt{bench}, promediando tres
+ejecuciones de cada tamaño en el entorno de desarrollo (servidor Intel Xeon
+de 2.1~GHz). Cada época procesa 5 ejemplos, es decir, 5 iteraciones.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Rendimiento real del motor (promedio de tres ejecuciones)}
+\label{tab:bench}
+\small
+\begin{tabular}{|r|r|r|r|r|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Épocas} & \textbf{Iteraciones} & \textbf{Ciclos} & \textbf{Tiempo} & \textbf{Ciclos/iteración} \\
+\hline
+10\,000    & 50\,000      & 829\,923      & 0.396 ms  & 16.6 \\ \hline
+100\,000   & 500\,000     & 6\,084\,922   & 2.898 ms  & 12.2 \\ \hline
+1\,000\,000 & 5\,000\,000 & 60\,623\,796  & 28.869 ms & 12.1 \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar, bar width=1.1cm,
+    width=0.75\textwidth, height=5.5cm,
+    symbolic x coords={10 000, 100 000, 1 000 000},
+    xtick=data, xlabel={Épocas ejecutadas},
+    ylabel={Ciclos por iteración}, ymin=0, ymax=20,
+    nodes near coords, nodes near coords style={font=\small},
+    grid=major, grid style={line width=.1pt, draw=gray!25},
+]
+\addplot[fill=sgn!60, draw=sgn] coordinates {(10 000,16.6) (100 000,12.2) (1 000 000,12.1)};
+\end{axis}
+\end{tikzpicture}
+\caption{Ciclos de reloj por iteración de entrenamiento según la cantidad de épocas.}
+\label{fig:bench}
+\end{figure}
+
+Con ejecuciones cortas el costo por iteración es mayor porque influyen la
+carga del programa y la caché; a partir de 100\,000 épocas se estabiliza en
+unos 12 ciclos por iteración, es decir, más de 170 millones de iteraciones
+por segundo. Las cifras cambiarán en el servidor de AWS según su procesador.
+
+\subsection{Tamaño del Programa.}
+
+El ejecutable no depende de ninguna librería: su código ocupa 2\,527 bytes,
+sus datos inicializados 1\,256 bytes y sus variables de reserva 200 bytes, en
+total 3\,983 bytes en memoria. El código fuente del motor tiene alrededor de
+900 líneas de Ensamblador.
+
+\subsection{Pruebas Funcionales.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Pruebas funcionales realizadas}
+\label{tab:pruebas}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.42\textwidth}|>{\raggedright\arraybackslash}p{0.32\textwidth}|>{\raggedright\arraybackslash}p{0.14\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Prueba} & \textbf{Resultado esperado} & \textbf{Estado} \\
+\hline
+Modo consola, paso a paso y continuo & Converge y termina & Correcto (261 épocas) \\ \hline
+Modo JSON con $Y = 2.5X + 1.0$ & $W \to 2.5$, $B \to 1.0$ & Correcto \\ \hline
+Parámetros fuera de rango (\texttt{99999}) & Se limitan a $\pm 10$ & Correcto \\ \hline
+Bits IEEE~754 del motor frente a cálculo independiente & Coinciden & Correcto \\ \hline
+Puente con clave incorrecta & Respuesta 401 & Correcto \\ \hline
+Recorrido web $\rightarrow$ puente $\rightarrow$ motor & Gráficas y registros & Correcto (local) \\ \hline
+Página en celular (390 px) y computadora (1366 px) & Diseño adaptado & Correcto \\ \hline
+Escritura y lectura en Supabase & Historial visible & Pendiente de despliegue \\ \hline
+Ejecución en AWS EC2 y Vercel & Página pública & Pendiente de despliegue \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Interpretación de los Resultados.}
+
+El motor converge de forma estable: en unas 10 épocas el peso ya se aproxima
+al valor objetivo y el error cuadrático medio disminuye más de nueve órdenes
+de magnitud en 400 épocas. A nivel de bits, el exponente se fija primero y el
+ajuste fino ocurre en la mantisa, que es justamente el fenómeno que DeepAsm~64
+muestra en vivo. La medición con RDTSC confirma que el código nativo procesa
+millones de iteraciones en pocos milisegundos. Lo que falta validar es el
+funcionamiento en la nube, que depende de crear las cuentas de AWS, Supabase y
+Vercel siguiendo la Sección~\ref{sec:guia}.
+
+% ============================================================
+\section{CONCLUSIONES.}
+% ============================================================
+
+\begin{enumerate}[leftmargin=*]
+    \item Es viable implementar un algoritmo de Inteligencia Artificial (el
+    Perceptrón) íntegramente en Ensamblador x86-64, sin librerías externas y
+    en menos de 4~KB de memoria.
+    \item La decodificación del formato IEEE~754 convierte el entrenamiento,
+    normalmente una ``caja negra'', en un proceso observable bit a bit.
+    \item Todos los temas de la asignatura (sistemas numéricos, complemento a
+    2, punto flotante, tipos de datos, variables de reserva, \texttt{MOV},
+    \texttt{XOR}, \texttt{CMP} y saltos) tienen una función real dentro del
+    motor.
+    \item La instrucción \texttt{RDTSC} permitió medir alrededor de 12 ciclos
+    por iteración de aprendizaje.
+    \item Separar el motor (AWS), la interfaz (Vercel) y los datos (Supabase)
+    permite que el jurado interactúe con un programa en Ensamblador desde su
+    propio celular, sin que el cálculo deje de hacerse en Ensamblador.
+    \item El motor tiene una aplicación real: con instrucciones SIMD
+    empaquetadas (\texttt{mulps}, \texttt{addps}) compara una pregunta con los
+    361 artículos del Estatuto Orgánico y del Reglamento de Debates en
+    alrededor de un millón de ciclos, y una IA local redacta la respuesta
+    citando los artículos (Sección~\ref{sec:normativa}).
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.25}
+\caption{Estado de los objetivos específicos}
+\label{tab:cumplimiento}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.4\textwidth}|>{\raggedright\arraybackslash}p{0.2\textwidth}|>{\raggedright\arraybackslash}p{0.28\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Objetivo específico} & \textbf{Estado} & \textbf{Verificación} \\
+\hline
+Programación SSE nativa & Completado & Convergencia real (Fig.~\ref{fig:convergencia}) \\ \hline
+Decodificador IEEE~754 en consola & Completado & Tabla~\ref{tab:bits_w} \\ \hline
+Modo de demostración interactiva & Completado & Pruebas de teclado \\ \hline
+Métricas con RDTSC & Completado & Tabla~\ref{tab:bench} \\ \hline
+Contenidos de la asignatura & Completado & Tabla~\ref{tab:temas} \\ \hline
+Plataforma web responsive & Completado (local) & Figuras~\ref{fig:web_movil} y \ref{fig:web_escritorio} \\ \hline
+Infraestructura en la nube & Pendiente & Requiere crear las cuentas (Sección~\ref{sec:guia}) \\ \hline
+Aplicación: consulta normativa & Completado & Tabla~\ref{tab:normas_bench} \\ \hline
+\end{tabular}
+\end{table}
+
+% ============================================================
+\section{RECOMENDACIONES.}
+% ============================================================
+
+\begin{enumerate}[leftmargin=*]
+    \item Completar el despliegue en AWS, Supabase y Vercel con anticipación y
+    hacer al menos un ensayo completo con celulares antes de la feria.
+    \item Extender el motor a una red neuronal multicapa sencilla, manteniendo
+    la visualización bit a bit por capa.
+    \item Usar las instrucciones empaquetadas (\texttt{mulps},
+    \texttt{addps}), ya empleadas en la consulta normativa, también en el
+    entrenamiento, y probar AVX (8 reales por instrucción).
+    \item Mejorar la consulta normativa con vectores semánticos
+    (\emph{embeddings}) generados con Ollama, manteniendo el producto punto
+    en Ensamblador, e incorporar otros reglamentos de la UAGRM.
+    \item Implementar funciones de activación no lineales (sigmoide, ReLU)
+    también en Ensamblador puro.
+    \item Agregar a la web una vista que compare el tiempo del motor con una
+    implementación equivalente en Python.
+    \item Detener la instancia de AWS cuando no se use, para evitar costos.
+\end{enumerate}
+
+% ============================================================
+\newpage
+\section*{BIBLIOGRAFÍA}
+\addcontentsline{toc}{section}{BIBLIOGRAFÍA}
+% ============================================================
+\sloppy
+
+\vspace{0.25cm}\noindent
+Amazon Web Services. (2026). \textit{Amazon EC2 documentation}. \url{https://docs.aws.amazon.com/ec2/}
+
+\vspace{0.25cm}\noindent
+Goodfellow, I., Bengio, Y., \& Courville, A. (2016). \textit{Deep learning}. MIT Press.
+
+\vspace{0.25cm}\noindent
+Haykin, S. (2009). \textit{Neural networks and learning machines} (3.ª ed.). Pearson.
+
+\vspace{0.25cm}\noindent
+IEEE Computer Society. (2019). \textit{IEEE Standard for Floating-Point Arithmetic (IEEE 754-2019)}. IEEE.
+
+\vspace{0.25cm}\noindent
+Intel Corporation. (2023). \textit{Intel 64 and IA-32 architectures software developer's manual}. Intel Corporation.
+
+\vspace{0.25cm}\noindent
+Irvine, K. R. (2019). \textit{Assembly language for x86 processors} (8.ª ed.). Pearson.
+
+\vspace{0.25cm}\noindent
+Ollama. (2026). \textit{Ollama: run large language models locally}. \url{https://ollama.com}
+
+\vspace{0.25cm}\noindent
+Patterson, D. A., \& Hennessy, J. L. (2017). \textit{Computer organization and design: The hardware/software interface} (5.ª ed.). Morgan Kaufmann.
+
+\vspace{0.25cm}\noindent
+Robertson, S., \& Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. \textit{Foundations and Trends in Information Retrieval, 3}(4), 333--389.
+
+\vspace{0.25cm}\noindent
+Supabase. (2026). \textit{Row Level Security}. \url{https://supabase.com/docs/guides/database/postgres/row-level-security}
+
+\vspace{0.25cm}\noindent
+Universidad Autónoma Gabriel René Moreno. (2022). \textit{Estatuto Orgánico de la Universidad Autónoma ``Gabriel René Moreno''}. UAGRM.
+
+\vspace{0.25cm}\noindent
+Universidad Autónoma Gabriel René Moreno, Ilustre Consejo Universitario. (2023). \textit{Reglamento General y de Debates del Ilustre Consejo Universitario}. UAGRM.
+
+\vspace{0.25cm}\noindent
+The NASM Development Team. (2024). \textit{NASM: The Netwide Assembler}. \url{https://www.nasm.us/doc/}
+
+\vspace{0.25cm}\noindent
+Vercel. (2026). \textit{Next.js documentation}. \url{https://nextjs.org/docs}
+
+% ============================================================
+\newpage
+\fussy
+\section*{ANEXOS}
+\addcontentsline{toc}{section}{ANEXOS}
+% ============================================================
+
+\subsection*{Anexo 1: Repositorio, Página Web y Códigos QR.}
+\addcontentsline{toc}{subsection}{Anexo 1: Repositorio, Página Web y Códigos QR}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.6}
+\caption{Enlaces del proyecto}
+\label{tab:enlaces}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.3\textwidth}|>{\raggedright\arraybackslash}p{0.3\textwidth}|>{\raggedright\arraybackslash}p{0.28\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Recurso} & \textbf{Enlace} & \textbf{Código QR} \\
+\hline
+Repositorio en GitHub & \url{https://github.com/CristopherNaid/DeepAsm64} & \raisebox{-0.5\height}{\includegraphics[width=2.6cm]{qr_github.png}} \\ \hline
+Página web en Vercel & (no tiene todavía) & (no tiene todavía) \\ \hline
+\end{tabular}
+\end{table}
+
+{\sloppy El repositorio contiene las carpetas \texttt{motor} (código NASM y
+\texttt{Makefile}), \texttt{puente} (servidor Node.js), \texttt{web} (página
+Next.js), \texttt{supabase} (\texttt{esquema.sql}) y \texttt{docs} (guía paso
+a paso).\par}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[c]{0.42\textwidth}\centering
+  \includegraphics[width=\linewidth]{logo_deepasm64.png}
+\end{minipage}\hspace{0.08\textwidth}%
+\begin{minipage}[c]{0.38\textwidth}\centering
+  \fcolorbox{gray!40}{white}{\includegraphics[width=0.92\linewidth]{qr_github.png}}\\[0.25cm]
+  {\small \url{https://github.com/CristopherNaid/DeepAsm64}}
+\end{minipage}
+\caption{Logo del proyecto DeepAsm 64 y código QR del repositorio}
+\end{figure}
+
+\subsection*{Anexo 2: Código Fuente Completo del Motor.}
+\addcontentsline{toc}{subsection}{Anexo 2: Código Fuente Completo del Motor}
+
+\lstinputlisting[caption={main.asm (punto de entrada y modos de ejecución)}]{codigo/main.asm}
+\lstinputlisting[caption={nucleo.asm (neurona y descenso de gradiente)}]{codigo/nucleo.asm}
+\lstinputlisting[caption={ieee754.asm (decodificación de flotantes)}]{codigo/ieee754.asm}
+\lstinputlisting[caption={salida.asm (impresión sin librería C)}]{codigo/salida.asm}
+\lstinputlisting[caption={sistema.asm (llamadas al sistema y RDTSC)}]{codigo/sistema.asm}
+\lstinputlisting[caption={consulta.asm (aplicación: consulta normativa con SIMD)}]{codigo/consulta.asm}
+\lstinputlisting[style=bashstyle, caption={Makefile del motor}]{codigo/Makefile}
+
+\newpage
+\subsection*{Anexo 3: Archivos Fuente de los Diagramas (draw.io).}
+\addcontentsline{toc}{subsection}{Anexo 3: Archivos Fuente de los Diagramas}
+
+Los diagramas del documento se entregan como archivos editables de draw.io en
+la carpeta \texttt{diagramas}. Se abren en \url{https://app.diagrams.net}
+(\textit{Archivo} $\rightarrow$ \textit{Abrir desde} $\rightarrow$
+\textit{Dispositivo}) o en la aplicación de escritorio de draw.io.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Archivos .drawio entregados}
+\label{tab:drawio}
+\begin{tabular}{|>{\ttfamily\small}p{0.4\textwidth}|>{\raggedright\arraybackslash}p{0.36\textwidth}|>{\centering\arraybackslash}p{0.1\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{\normalfont Archivo} & \textbf{Diagrama} & \textbf{Figura} \\
+\hline
+arquitectura\_3capas.drawio & Arquitectura en tres capas & \ref{fig:arquitectura_nube} \\ \hline
+flujo\_modos.drawio & Modos de ejecución & \ref{fig:flujo_modos} \\ \hline
+flujo\_entrenamiento.drawio & Flujo del modo consola & \ref{fig:diseno_app} \\ \hline
+flujo\_epoca.drawio & Flujo de entrenar\_epoca & \ref{fig:flujo_epoca} \\ \hline
+mapa\_memoria.drawio & Mapa de memoria e IEEE~754 & \ref{fig:mapa_memoria} \\ \hline
+pila.drawio & La pila en entrenar\_epoca & \ref{fig:pila} \\ \hline
+flujo\_simulador.drawio & Algoritmo de la prueba de escritorio & \ref{fig:flujo_simulador} \\ \hline
+clases\_motor.drawio & Clases del motor NASM & \ref{fig:arquitectura_motor} \\ \hline
+clases\_plataforma.drawio & Clases de la plataforma & \ref{fig:clases_plataforma} \\ \hline
+casos\_uso.drawio & Casos de uso & \ref{fig:casos_uso} \\ \hline
+secuencia\_entrenar.drawio & Secuencia de entrenamiento & \ref{fig:secuencia} \\ \hline
+modelo\_datos.drawio & Modelo de datos & \ref{fig:modelo_datos} \\ \hline
+despliegue.drawio & Despliegue & \ref{fig:despliegue} \\ \hline
+\end{tabular}
+\end{table}
+
+\newpage
+\subsection*{Anexo 4: Integrantes del Equipo, Identificadores y Roles.}
+\addcontentsline{toc}{subsection}{Anexo 4: Integrantes del Equipo y Roles}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.5}
+\caption{Integrantes del equipo, ORCID y rol en el proyecto}
+\label{tab:equipo}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.24\textwidth}|>{\raggedright\arraybackslash}p{0.23\textwidth}|>{\raggedright\arraybackslash}p{0.43\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Integrante} & \textbf{ORCID} & \textbf{Rol en el proyecto} \\
+\hline
+Carballo Lopez Cristopher Naid & \href{https://orcid.org/0009-0000-6770-5505}{0009-0000-6770-5505} &
+Líder del equipo. Desarrollo full-stack (Next.js, MongoDB, Supabase), despliegue en AWS y Vercel, desarrollo de juegos. \\ \hline
+Guzmán Colque Ruth Esther & \href{https://orcid.org/0009-0008-3275-0646}{0009-0008-3275-0646} &
+Documentación en \LaTeX{} y oratoria (exposición y defensa). \\ \hline
+Rosa Cruz José María & \href{https://orcid.org/0009-0008-4250-7092}{0009-0008-4250-7092} &
+Documentación en Word y desarrollo apoyado en IA. \\ \hline
+Azurduy Zambrana Angel Moisés & \href{https://orcid.org/0009-0003-4458-9355}{0009-0003-4458-9355} &
+Logística y control de versiones (Git/GitHub). \\ \hline
+Magne Manzano Víctor Alejandro & \href{https://orcid.org/0009-0001-8467-2036}{0009-0001-8467-2036} &
+Logística y desarrollo. \\ \hline
+\end{tabular}
+\end{table}
+
+\newpage
+\subsection*{Anexo 5: Currículum Vitae del Líder del Equipo.}
+\addcontentsline{toc}{subsection}{Anexo 5: Currículum Vitae del Líder del Equipo}
+
+A continuación se presenta el currículum vitae del líder del equipo de
+trabajo, que respalda la formación académica y la experiencia del responsable
+principal del desarrollo del proyecto.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{cv_cristopher.png}
+\caption{Currículum vitae de Cristopher Naid Carballo López, líder del equipo.}
+\label{fig:cv_lider}
+\end{figure}
+
+\end{document}

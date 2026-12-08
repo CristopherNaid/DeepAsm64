@@ -1,0 +1,6 @@
+// Archivo original: web/next.config.mjs
+// (copia en texto; el archivo que se edita y ejecuta es el original)
+
+/** @type {import("next").NextConfig} */
+const nextConfig = {};
+export default nextConfig;

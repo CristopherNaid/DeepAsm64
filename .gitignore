@@ -27,8 +27,11 @@ ENTREGABLES/
 herramientas/word/tikz/
 herramientas/word/_post/
 
+# copias en texto de material privado (por si se regeneran con una version vieja)
+CODIGO_FUENTE_TXT/9_herramientas/herramientas__carta__*
 # scripts locales de despliegue
 /subir_github.bat
 /subir_github_log.txt
+/actualizar_github.bat
 /*_log.txt
 .vercel/

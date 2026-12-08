@@ -1,0 +1,1251 @@
+DeepAsm 64 — Motor en ensamblador x86-64 (NASM)
+
+
+==============================================================================
+ ARCHIVO: motor/Makefile
+==============================================================================
+
+# DeepAsm 64 :: compilacion con NASM + ld (Linux x86-64)
+ASM      = nasm
+ASMFLAGS = -f elf64 -g
+OBJS     = main.o nucleo.o ieee754.o salida.o sistema.o
+BIN      = deepasm64
+
+all: $(BIN) consulta
+
+$(BIN): $(OBJS)
+	ld -o $(BIN) $(OBJS)
+
+# Aplicacion "Consulta normativa" (Estatuto Organico y Reglamento de Debates)
+consulta: consulta.o salida.o sistema.o
+	ld -o consulta consulta.o salida.o sistema.o
+
+%.o: %.asm
+	$(ASM) $(ASMFLAGS) $< -o $@
+
+run: $(BIN)
+	./$(BIN)
+
+json: $(BIN)
+	./$(BIN) json 2500 1000 10000 20
+
+bench: $(BIN)
+	./$(BIN) bench 100000
+
+clean:
+	rm -f $(OBJS) $(BIN) consulta.o consulta
+
+.PHONY: all run json bench clean
+
+
+==============================================================================
+ ARCHIVO: motor/consulta.asm
+==============================================================================
+
+; =====================================================================
+; consulta.asm  ::  DeepAsm 64 - Aplicacion "Consulta normativa"
+; Busca los articulos del Estatuto Organico y del Reglamento de Debates
+; mas parecidos a una pregunta. Cada pasaje es un vector de D floats
+; (pesos BM25) y la pregunta otro vector de D floats: el puntaje es el
+; PRODUCTO PUNTO, calculado con SSE empaquetado (4 floats por instruccion):
+;     movaps xmm1, [articulo]  ->  mulps xmm1, [pregunta]  ->  addps xmm0, xmm1
+;
+; Uso:   ./consulta indice.bin [K]  <  pregunta.bin
+;        indice.bin   = [N:int32][D:int32][0][0] + N*D float32
+;        pregunta.bin = D float32 (stdin)
+; Sale:  {"n":N,"d":D,"k":K,"ciclos":C,"top":[{"p":pasaje,"s":puntaje},...]}
+; =====================================================================
+bits 64
+default rel
+
+global _start
+extern imprimir, imprimir_entero, imprimir_decimal, leer_ciclos, texto_a_entero, salir
+
+SYS_READ   equ 0
+SYS_OPEN   equ 2
+SYS_CLOSE  equ 3
+O_RDONLY   equ 0
+MAX_INDICE equ 16*1024*1024         ; 16 MB para el indice
+D_MAX      equ 8192                 ; dimensiones maximas
+N_MAX      equ 16384                ; pasajes maximos
+K_MAX      equ 50
+
+%macro TEXTO 2+                     ; TEXTO etiqueta, "cadena"[, 10]
+%1      db %2
+%1_len  equ $ - %1
+%endmacro
+%macro ESCRIBIR 1
+    lea     rsi, [%1]
+    mov     edx, %1_len
+    call    imprimir
+%endmacro
+
+section .data
+TEXTO j_n,      '{"n":'
+TEXTO j_d,      ',"d":'
+TEXTO j_k,      ',"k":'
+TEXTO j_ciclos, ',"ciclos":'
+TEXTO j_top,    ',"top":['
+TEXTO j_p,      '{"p":'
+TEXTO j_s,      ',"s":'
+TEXTO j_cierra, '}'
+TEXTO j_coma,   ','
+TEXTO j_fin,    ']}', 10
+TEXTO e_uso,    '{"error":"uso: consulta indice.bin [K] < pregunta.bin"}', 10
+TEXTO e_indice, '{"error":"no se pudo leer el indice"}', 10
+TEXTO e_tam,    '{"error":"indice o pregunta con tamano invalido"}', 10
+
+section .bss
+alignb 16
+indice     resb MAX_INDICE          ; cabecera (16 bytes) + matriz N x D
+alignb 16
+pregunta   resb D_MAX*4             ; vector de la pregunta
+puntajes   resd N_MAX               ; un float por pasaje
+usado      resb N_MAX               ; marca para elegir los K mejores
+n_pas      resq 1
+d_dim      resq 1
+k_top      resq 1
+ciclos     resq 1
+
+section .text
+_start:
+    mov     rax, [rsp]              ; argc
+    cmp     rax, 2
+    jb      .uso
+    mov     qword [k_top], 5
+    cmp     rax, 3
+    jb      .abrir
+    mov     rsi, [rsp + 24]         ; argv[2] = K
+    call    texto_a_entero
+    cmp     rax, 1
+    jl      .abrir
+    cmp     rax, K_MAX
+    jle     .k_ok
+    mov     rax, K_MAX
+.k_ok:
+    mov     [k_top], rax
+
+; ---------- leer el indice desde el archivo argv[1] ----------
+.abrir:
+    mov     rdi, [rsp + 16]         ; argv[1]
+    mov     eax, SYS_OPEN
+    mov     esi, O_RDONLY
+    xor     edx, edx
+    syscall
+    test    rax, rax
+    js      .error_indice
+    mov     r12, rax                ; descriptor
+    lea     rsi, [indice]
+    mov     rdx, MAX_INDICE
+    mov     rdi, r12
+    call    leer_todo
+    mov     r13, rax                ; bytes leidos
+    mov     rdi, r12
+    mov     eax, SYS_CLOSE
+    syscall
+
+    movsxd  rax, dword [indice]     ; N
+    movsxd  rbx, dword [indice + 4] ; D
+    mov     [n_pas], rax
+    mov     [d_dim], rbx
+    test    rax, rax
+    jle     .error_tam
+    cmp     rax, N_MAX
+    ja      .error_tam
+    test    rbx, rbx
+    jle     .error_tam
+    test    rbx, 3                  ; D debe ser multiplo de 4
+    jnz     .error_tam
+    cmp     rbx, D_MAX
+    ja      .error_tam
+    imul    rax, rbx
+    shl     rax, 2
+    add     rax, 16
+    cmp     r13, rax                ; el archivo debe traer toda la matriz
+    jb      .error_tam
+
+; ---------- leer la pregunta (D floats) desde stdin ----------
+    xor     edi, edi                ; fd 0 = stdin
+    lea     rsi, [pregunta]
+    mov     rdx, [d_dim]
+    shl     rdx, 2
+    mov     r14, rdx
+    call    leer_todo
+    cmp     rax, r14
+    jb      .error_tam
+
+; ---------- producto punto de la pregunta con cada pasaje (SIMD) ----------
+    call    leer_ciclos
+    mov     r15, rax                ; ciclos al inicio (RDTSC)
+    lea     rsi, [indice + 16]      ; primera fila (alineada a 16 bytes)
+    xor     rcx, rcx                ; pasaje i = 0
+.pasaje:
+    xorps   xmm0, xmm0              ; 4 sumas parciales = 0
+    lea     rdi, [pregunta]
+    mov     rdx, [d_dim]
+    shr     rdx, 2                  ; D/4 bloques de 4 floats
+.bloque:
+    movaps  xmm1, [rsi]             ; 4 pesos del pasaje
+    mulps   xmm1, [rdi]             ; x 4 pesos de la pregunta
+    addps   xmm0, xmm1              ; acumula en 4 carriles
+    add     rsi, 16
+    add     rdi, 16
+    dec     rdx
+    jnz     .bloque
+    ; suma horizontal de los 4 carriles: xmm0 = [a b c d]
+    movaps  xmm1, xmm0
+    movhlps xmm1, xmm0              ; xmm1 = [c d . .]
+    addps   xmm0, xmm1              ; [a+c b+d . .]
+    movaps  xmm1, xmm0
+    shufps  xmm1, xmm1, 0x55        ; xmm1 = [b+d ...]
+    addss   xmm0, xmm1              ; a+b+c+d
+    lea     rax, [puntajes]
+    movss   [rax + rcx*4], xmm0
+    inc     rcx
+    cmp     rcx, [n_pas]
+    jl      .pasaje
+    call    leer_ciclos
+    sub     rax, r15
+    mov     [ciclos], rax
+
+; ---------- salida JSON ----------
+    ESCRIBIR j_n
+    mov     rax, [n_pas]
+    call    imprimir_entero
+    ESCRIBIR j_d
+    mov     rax, [d_dim]
+    call    imprimir_entero
+    ESCRIBIR j_k
+    mov     rax, [k_top]
+    call    imprimir_entero
+    ESCRIBIR j_ciclos
+    mov     rax, [ciclos]
+    call    imprimir_entero
+    ESCRIBIR j_top
+
+; ---------- elegir los K mejores (K pasadas buscando el maximo) ----------
+    xor     r12, r12                ; r = 0
+.ronda:
+    cmp     r12, [k_top]
+    jge     .terminar
+    cmp     r12, [n_pas]
+    jge     .terminar
+    mov     r13, -1                 ; indice del maximo
+    xor     rcx, rcx
+    lea     rbx, [puntajes]
+    lea     r8, [usado]
+.revisar:
+    cmp     byte [r8 + rcx], 0
+    jne     .siguiente
+    cmp     r13, -1
+    je      .tomar
+    movss   xmm0, [rbx + rcx*4]
+    comiss  xmm0, [rbx + r13*4]     ; CF=0 y ZF=0 si es mayor
+    jbe     .siguiente
+.tomar:
+    mov     r13, rcx
+.siguiente:
+    inc     rcx
+    cmp     rcx, [n_pas]
+    jl      .revisar
+    mov     byte [r8 + r13], 1
+    test    r12, r12
+    jz      .sin_coma
+    ESCRIBIR j_coma
+.sin_coma:
+    ESCRIBIR j_p
+    mov     rax, r13
+    call    imprimir_entero
+    ESCRIBIR j_s
+    lea     rbx, [puntajes]
+    cvtss2sd xmm0, [rbx + r13*4]    ; float -> double para imprimir
+    mov     edi, 4
+    call    imprimir_decimal
+    ESCRIBIR j_cierra
+    inc     r12
+    jmp     .ronda
+.terminar:
+    ESCRIBIR j_fin
+    xor     edi, edi
+    call    salir
+
+.uso:
+    ESCRIBIR e_uso
+    mov     edi, 1
+    call    salir
+.error_indice:
+    ESCRIBIR e_indice
+    mov     edi, 2
+    call    salir
+.error_tam:
+    ESCRIBIR e_tam
+    mov     edi, 3
+    call    salir
+
+; leer_todo(RDI = descriptor, RSI = buffer, RDX = maximo) -> RAX = bytes leidos
+leer_todo:
+    push    rbx
+    push    r12
+    mov     rbx, rsi                ; inicio del buffer
+    mov     r12, rdx                ; maximo
+    xor     r8, r8                  ; total leido
+.otra:
+    mov     rax, r12
+    sub     rax, r8
+    jz      .listo
+    mov     rdx, rax
+    lea     rsi, [rbx + r8]
+    push    rdi
+    push    r8
+    mov     eax, SYS_READ
+    syscall
+    pop     r8
+    pop     rdi
+    test    rax, rax
+    jle     .listo                  ; 0 = fin de archivo, negativo = error
+    add     r8, rax
+    jmp     .otra
+.listo:
+    mov     rax, r8
+    pop     r12
+    pop     rbx
+    ret
+
+
+==============================================================================
+ ARCHIVO: motor/ieee754.asm
+==============================================================================
+
+; =====================================================================
+; ieee754.asm  ::  Decodificacion de flotantes de 32 bits (IEEE 754)
+;   Bit 31      : signo     (1 bit)   -> azul
+;   Bits 30..23 : exponente (8 bits)  -> rojo
+;   Bits 22..0  : mantisa   (23 bits) -> verde
+; =====================================================================
+bits 64
+default rel
+
+global decodificar_ieee, imprimir_ieee_color
+extern imprimir_cz, imprimir_bits
+
+section .data
+c_azul   db `\e[1;34m[`, 0
+c_rojo   db `\e[0m \e[1;31m[`, 0
+c_verde  db `\e[0m \e[1;32m[`, 0
+c_cierre db `]`, 0
+c_reset  db `]\e[0m`, 0
+
+section .text
+
+; decodificar_ieee(XMM0 = float) -> EAX = 32 bits crudos,
+;   EBX = signo, ECX = exponente con sesgo 127, EDX = mantisa
+decodificar_ieee:
+    movd    eax, xmm0               ; copiar los 32 bits del flotante
+    mov     ebx, eax
+    shr     ebx, 31
+    and     ebx, 1                  ; signo
+    mov     ecx, eax
+    shr     ecx, 23
+    and     ecx, 0xFF               ; exponente
+    mov     edx, eax
+    and     edx, 0x7FFFFF           ; mantisa
+    ret
+
+; imprimir_ieee_color(XMM0 = float) -> "[S] [EEEEEEEE] [MMMM...]" en color
+imprimir_ieee_color:
+    push    rax
+    push    rbx
+    push    rcx
+    push    rdx
+    push    rsi
+    push    rdi
+    push    r12
+    push    r13
+    push    r14
+    call    decodificar_ieee
+    mov     r12d, ebx
+    mov     r13d, ecx
+    mov     r14d, edx
+    lea     rsi, [c_azul]
+    call    imprimir_cz
+    mov     edi, r12d
+    mov     ecx, 1
+    call    imprimir_bits           ; signo
+    lea     rsi, [c_cierre]
+    call    imprimir_cz
+    lea     rsi, [c_rojo]
+    call    imprimir_cz
+    mov     edi, r13d
+    mov     ecx, 8
+    call    imprimir_bits           ; exponente
+    lea     rsi, [c_cierre]
+    call    imprimir_cz
+    lea     rsi, [c_verde]
+    call    imprimir_cz
+    mov     edi, r14d
+    mov     ecx, 23
+    call    imprimir_bits           ; mantisa
+    lea     rsi, [c_reset]
+    call    imprimir_cz
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rdi
+    pop     rsi
+    pop     rdx
+    pop     rcx
+    pop     rbx
+    pop     rax
+    ret
+
+
+==============================================================================
+ ARCHIVO: motor/main.asm
+==============================================================================
+
+; =====================================================================
+;  DEEPASM 64 :: Neurona artificial en Ensamblador x86-64 (SSE)
+;  FICCT - UAGRM :: Feria Facultativa Ensamblador
+;
+;  Uso:
+;    ./deepasm64                          modo consola interactivo
+;    ./deepasm64 json M B ALFA EPOCAS     salida JSON por epoca (para la web)
+;    ./deepasm64 bench EPOCAS             benchmark sin salida por epoca
+;
+;  M y B se pasan en milesimas (2500 = 2.5), ALFA en millonesimas
+;  (10000 = 0.01). Ejemplo: ./deepasm64 json 2500 1000 10000 400
+; =====================================================================
+bits 64
+default rel
+
+global _start
+
+extern reiniciar_modelo, entrenar_epoca
+extern peso_w, sesgo_b, alfa, m_obj, b_obj, mse
+extern imprimir, imprimir_cz, imprimir_entero, imprimir_decimal, imprimir_bits
+extern imprimir_ieee_color
+extern leer_ciclos, leer_ns, leer_linea, texto_a_entero, limitar, salir
+
+section .data
+; ---- tipos de datos de la asignatura: BYTE, WORD, DWORD, QWORD ----
+version      db 1                   ; BYTE
+max_epocas   dw 2000                ; WORD  (limite del modo consola)
+tolerancia   dd 0.000001            ; DWORD (float IEEE 754 de 32 bits)
+mil_f        dd 1000.0
+millon_f     dd 1000000.0
+m_defecto    dd 2.5
+b_defecto    dd 1.0
+alfa_defecto dd 0.01
+max_ciclos   dq 0xFFFFFFFFFFFFFFFF  ; QWORD
+
+; ---- textos de la consola ----
+t_limpiar db `\e[2J\e[H`, 0
+t_linea   db `\e[1;36m======================================================================\e[0m\n`, 0
+t_titulo  db `\e[1;37m  DEEPASM 64 :: NEURONA ARTIFICIAL EN ENSAMBLADOR x86-64 (SSE)\e[0m\n`, 0
+t_func1   db ` Funcion objetivo: Y = `, 0
+t_func2   db ` * X + `, 0
+t_epoca   db `\n\e[1;33m [ EPOCA #`, 0
+t_epoca2  db ` ]\e[0m\n`, 0
+t_w       db `  -> Peso W   (XMM1)        : `, 0
+t_b       db `  -> Sesgo B  (XMM2)        : `, 0
+t_mse     db `  -> Error cuadratico medio : `, 0
+t_regs    db `\n\e[1;33m [ REGISTROS XMM - FORMATO IEEE 754 (32 BITS) ]\e[0m\n          S   EXPONENTE   MANTISA\n`, 0
+t_xmm1    db `  XMM1 W: `, 0
+t_xmm2    db `  XMM2 B: `, 0
+t_c2      db `\n\e[1;33m [ COMPLEMENTO A 2 ]\e[0m\n  -epoca en 16 bits: `, 0
+t_rdtsc   db `\n\e[1;33m [ METRICAS RDTSC ]\e[0m\n  -> Ciclos de entrenamiento: `, 0
+t_ayuda   db `\n\n\e[1;36m [ ENTER = siguiente | r + ENTER = continuo | q + ENTER = salir ]\e[0m\n`, 0
+t_fin     db `\n\e[1;32m ENTRENAMIENTO FINALIZADO en `, 0
+t_fin2    db ` epocas.\e[0m\n`, 0
+t_salto   db `\n`, 0
+t_uso     db `Uso: deepasm64 | deepasm64 json M B ALFA EPOCAS | deepasm64 bench EPOCAS\n`, 0
+
+; ---- fragmentos JSON ----
+j_epoca   db `{"epoca":`, 0
+j_w       db `,"w":`, 0
+j_b       db `,"b":`, 0
+j_mse     db `,"mse":`, 0
+j_bw      db `,"bits_w":"`, 0
+j_bb      db `","bits_b":"`, 0
+j_ciclos  db `","ciclos":`, 0
+j_cierre  db `}\n`, 0
+j_fin     db `{"fin":true,"epocas":`, 0
+j_ctot    db `,"ciclos_total":`, 0
+j_ns      db `,"ns_total":`, 0
+j_bench   db `{"bench":true,"epocas":`, 0
+j_iter    db `,"iteraciones":`, 0
+j_ciclos2 db `,"ciclos":`, 0
+
+section .bss
+argc_val     resq 1
+argv_ptr     resq 1
+epocas       resq 1
+continuo     resb 1
+buf_linea    resb 16
+
+section .text
+
+_start:
+    mov     rax, [rsp]              ; argc
+    mov     [argc_val], rax
+    lea     rax, [rsp + 8]          ; &argv[0]
+    mov     [argv_ptr], rax
+    cmp     qword [argc_val], 1
+    je      modo_consola
+    mov     rax, [argv_ptr]
+    mov     rsi, [rax + 8]          ; argv[1]
+    mov     al, [rsi]
+    cmp     al, 'j'
+    je      modo_json
+    cmp     al, 'b'
+    je      modo_bench
+    jmp     mostrar_uso
+
+; ---------------------------------------------------------------------
+; argumento(RCX = indice) -> RAX = entero leido de argv[indice]
+; ---------------------------------------------------------------------
+argumento:
+    push    rsi
+    mov     rax, [argv_ptr]
+    mov     rsi, [rax + rcx*8]
+    call    texto_a_entero
+    pop     rsi
+    ret
+
+; cargar_milesimas(RAX = entero) -> XMM0 = RAX / 1000
+cargar_milesimas:
+    cvtsi2ss xmm0, rax
+    divss   xmm0, [mil_f]
+    ret
+
+; =====================================================================
+; MODO JSON: una linea JSON por epoca (lo consume el servidor puente)
+; =====================================================================
+modo_json:
+    cmp     qword [argc_val], 6
+    jl      mostrar_uso
+    ; --- M (milesimas) limitado a [-10000, 10000] ---
+    mov     rcx, 2
+    call    argumento
+    mov     rdi, -10000
+    mov     rsi, 10000
+    call    limitar
+    call    cargar_milesimas
+    movss   [m_obj], xmm0
+    ; --- B (milesimas) ---
+    mov     rcx, 3
+    call    argumento
+    mov     rdi, -10000
+    mov     rsi, 10000
+    call    limitar
+    call    cargar_milesimas
+    movss   [b_obj], xmm0
+    ; --- ALFA (millonesimas) limitado a [1, 50000] ---
+    mov     rcx, 4
+    call    argumento
+    mov     rdi, 1
+    mov     rsi, 50000
+    call    limitar
+    cvtsi2ss xmm0, rax
+    divss   xmm0, [millon_f]
+    movss   [alfa], xmm0
+    ; --- EPOCAS limitado a [1, 5000] ---
+    mov     rcx, 5
+    call    argumento
+    mov     rdi, 1
+    mov     rsi, 5000
+    call    limitar
+    mov     [epocas], rax
+
+    call    reiniciar_modelo
+    call    leer_ns
+    mov     r15, rax                ; tiempo inicial
+    xor     r12, r12                ; epoca actual
+    xor     r14, r14                ; ciclos acumulados
+.bucle:
+    inc     r12
+    call    leer_ciclos
+    mov     r13, rax
+    call    entrenar_epoca
+    call    leer_ciclos
+    sub     rax, r13
+    mov     rbx, rax                ; ciclos de esta epoca
+    add     r14, rax
+    ; --- {"epoca":N,"w":..,"b":..,"mse":..,"bits_w":"..","bits_b":"..","ciclos":C}
+    lea     rsi, [j_epoca]
+    call    imprimir_cz
+    mov     rax, r12
+    call    imprimir_entero
+    lea     rsi, [j_w]
+    call    imprimir_cz
+    cvtss2sd xmm0, [peso_w]
+    mov     edi, 6
+    call    imprimir_decimal
+    lea     rsi, [j_b]
+    call    imprimir_cz
+    cvtss2sd xmm0, [sesgo_b]
+    mov     edi, 6
+    call    imprimir_decimal
+    lea     rsi, [j_mse]
+    call    imprimir_cz
+    cvtss2sd xmm0, [mse]
+    mov     edi, 9
+    call    imprimir_decimal
+    lea     rsi, [j_bw]
+    call    imprimir_cz
+    mov     edi, [peso_w]
+    mov     ecx, 32
+    call    imprimir_bits
+    lea     rsi, [j_bb]
+    call    imprimir_cz
+    mov     edi, [sesgo_b]
+    mov     ecx, 32
+    call    imprimir_bits
+    lea     rsi, [j_ciclos]
+    call    imprimir_cz
+    mov     rax, rbx
+    call    imprimir_entero
+    lea     rsi, [j_cierre]
+    call    imprimir_cz
+    cmp     r12, [epocas]
+    jl      .bucle
+    ; --- linea final ---
+    call    leer_ns
+    sub     rax, r15
+    mov     rbx, rax
+    lea     rsi, [j_fin]
+    call    imprimir_cz
+    mov     rax, r12
+    call    imprimir_entero
+    lea     rsi, [j_ctot]
+    call    imprimir_cz
+    mov     rax, r14
+    call    imprimir_entero
+    lea     rsi, [j_ns]
+    call    imprimir_cz
+    mov     rax, rbx
+    call    imprimir_entero
+    lea     rsi, [j_cierre]
+    call    imprimir_cz
+    xor     edi, edi
+    call    salir
+
+; =====================================================================
+; MODO BENCH: entrena sin imprimir y mide ciclos (RDTSC) y nanosegundos
+; =====================================================================
+modo_bench:
+    cmp     qword [argc_val], 3
+    jl      mostrar_uso
+    mov     rcx, 2
+    call    argumento
+    mov     rdi, 1
+    mov     rsi, 1000000
+    call    limitar
+    mov     [epocas], rax
+    call    valores_defecto
+    call    reiniciar_modelo
+    call    leer_ns
+    mov     r15, rax
+    call    leer_ciclos
+    mov     r13, rax
+    xor     r12, r12
+.bucle:
+    call    entrenar_epoca
+    inc     r12
+    cmp     r12, [epocas]
+    jl      .bucle
+    call    leer_ciclos
+    sub     rax, r13
+    mov     r14, rax                ; ciclos totales
+    call    leer_ns
+    sub     rax, r15
+    mov     rbx, rax                ; nanosegundos
+    lea     rsi, [j_bench]
+    call    imprimir_cz
+    mov     rax, r12
+    call    imprimir_entero
+    lea     rsi, [j_iter]
+    call    imprimir_cz
+    mov     rax, r12
+    imul    rax, rax, 5             ; 5 ejemplos por epoca
+    call    imprimir_entero
+    lea     rsi, [j_ciclos2]
+    call    imprimir_cz
+    mov     rax, r14
+    call    imprimir_entero
+    lea     rsi, [j_ns]
+    call    imprimir_cz
+    mov     rax, rbx
+    call    imprimir_entero
+    lea     rsi, [j_w]
+    call    imprimir_cz
+    cvtss2sd xmm0, [peso_w]
+    mov     edi, 6
+    call    imprimir_decimal
+    lea     rsi, [j_b]
+    call    imprimir_cz
+    cvtss2sd xmm0, [sesgo_b]
+    mov     edi, 6
+    call    imprimir_decimal
+    lea     rsi, [j_cierre]
+    call    imprimir_cz
+    xor     edi, edi
+    call    salir
+
+; valores por defecto: Y = 2.5 X + 1.0, alfa = 0.01
+valores_defecto:
+    movss   xmm0, [m_defecto]
+    movss   [m_obj], xmm0
+    movss   xmm0, [b_defecto]
+    movss   [b_obj], xmm0
+    movss   xmm0, [alfa_defecto]
+    movss   [alfa], xmm0
+    ret
+
+; =====================================================================
+; MODO CONSOLA: demostracion interactiva con colores ANSI
+; =====================================================================
+modo_consola:
+    call    valores_defecto
+    call    reiniciar_modelo
+    xor     r12, r12                ; epoca
+    xor     r14, r14                ; ciclos acumulados
+    mov     byte [continuo], 0
+.paso:
+    inc     r12
+    call    leer_ciclos
+    mov     r13, rax
+    call    entrenar_epoca
+    call    leer_ciclos
+    sub     rax, r13
+    add     r14, rax
+    cmp     byte [continuo], 1
+    je      .verificar
+    call    mostrar_estado
+    lea     rsi, [t_ayuda]
+    call    imprimir_cz
+    call    pedir_tecla
+.verificar:
+    movss   xmm0, [mse]
+    comiss  xmm0, [tolerancia]      ; comparar flotantes
+    jb      .terminar               ; error menor a la tolerancia
+    movzx   eax, word [max_epocas]
+    cmp     r12, rax
+    jl      .paso
+.terminar:
+    call    mostrar_estado
+    lea     rsi, [t_fin]
+    call    imprimir_cz
+    mov     rax, r12
+    call    imprimir_entero
+    lea     rsi, [t_fin2]
+    call    imprimir_cz
+    xor     edi, edi
+    call    salir
+
+; lee una linea: 'r' activa el modo continuo, 'q' sale
+pedir_tecla:
+    lea     rsi, [buf_linea]
+    mov     edx, 16
+    call    leer_linea
+    test    rax, rax
+    jle     .salir                  ; fin de entrada
+    mov     al, [buf_linea]
+    or      al, 0x20                ; a minuscula
+    cmp     al, 'r'
+    jne     .no_r
+    mov     byte [continuo], 1
+    ret
+.no_r:
+    cmp     al, 'q'
+    jne     .volver
+.salir:
+    xor     edi, edi
+    call    salir
+.volver:
+    ret
+
+; muestra el estado completo de la neurona
+mostrar_estado:
+    lea     rsi, [t_limpiar]
+    call    imprimir_cz
+    lea     rsi, [t_linea]
+    call    imprimir_cz
+    lea     rsi, [t_titulo]
+    call    imprimir_cz
+    lea     rsi, [t_linea]
+    call    imprimir_cz
+    lea     rsi, [t_func1]
+    call    imprimir_cz
+    cvtss2sd xmm0, [m_obj]
+    mov     edi, 3
+    call    imprimir_decimal
+    lea     rsi, [t_func2]
+    call    imprimir_cz
+    cvtss2sd xmm0, [b_obj]
+    mov     edi, 3
+    call    imprimir_decimal
+    lea     rsi, [t_epoca]
+    call    imprimir_cz
+    mov     rax, r12
+    call    imprimir_entero
+    lea     rsi, [t_epoca2]
+    call    imprimir_cz
+    lea     rsi, [t_w]
+    call    imprimir_cz
+    cvtss2sd xmm0, [peso_w]
+    mov     edi, 6
+    call    imprimir_decimal
+    lea     rsi, [t_salto]
+    call    imprimir_cz
+    lea     rsi, [t_b]
+    call    imprimir_cz
+    cvtss2sd xmm0, [sesgo_b]
+    mov     edi, 6
+    call    imprimir_decimal
+    lea     rsi, [t_salto]
+    call    imprimir_cz
+    lea     rsi, [t_mse]
+    call    imprimir_cz
+    cvtss2sd xmm0, [mse]
+    mov     edi, 9
+    call    imprimir_decimal
+    lea     rsi, [t_regs]
+    call    imprimir_cz
+    lea     rsi, [t_xmm1]
+    call    imprimir_cz
+    movss   xmm0, [peso_w]
+    call    imprimir_ieee_color
+    lea     rsi, [t_salto]
+    call    imprimir_cz
+    lea     rsi, [t_xmm2]
+    call    imprimir_cz
+    movss   xmm0, [sesgo_b]
+    call    imprimir_ieee_color
+    ; --- complemento a 2: -epoca en 16 bits ---
+    lea     rsi, [t_c2]
+    call    imprimir_cz
+    mov     rax, r12
+    neg     ax                      ; complemento a 2
+    movzx   edi, ax
+    mov     ecx, 16
+    call    imprimir_bits
+    ; --- ciclos ---
+    lea     rsi, [t_rdtsc]
+    call    imprimir_cz
+    mov     rax, r14
+    call    imprimir_entero
+    ret
+
+mostrar_uso:
+    lea     rsi, [t_uso]
+    call    imprimir_cz
+    mov     edi, 1
+    call    salir
+
+
+==============================================================================
+ ARCHIVO: motor/nucleo.asm
+==============================================================================
+
+; =====================================================================
+; nucleo.asm  ::  DeepAsm 64 - Nucleo de la neurona (forward + gradiente)
+; Registros XMM:  XMM0=X  XMM1=W  XMM2=B  XMM3=Y_pred  XMM4=alfa
+;                 XMM5=Y_real  XMM6=Error  XMM7=Delta  XMM8=suma error^2
+; =====================================================================
+bits 64
+default rel
+
+global reiniciar_modelo, entrenar_epoca
+global peso_w, sesgo_b, alfa, m_obj, b_obj, mse
+
+N_DATOS equ 5                       ; cantidad de ejemplos de entrenamiento
+
+section .data
+datos_x     dd 0.0, 1.0, 2.0, 3.0, 4.0   ; entradas X (DWORD, IEEE 754)
+n_datos_f   dd 5.0
+
+section .bss                        ; variables de reserva
+peso_w      resd 1                  ; W   (float 32 bits)
+sesgo_b     resd 1                  ; B   (float 32 bits)
+alfa        resd 1                  ; tasa de aprendizaje
+m_obj       resd 1                  ; pendiente de la funcion objetivo
+b_obj       resd 1                  ; intercepto de la funcion objetivo
+mse         resd 1                  ; error cuadratico medio de la epoca
+
+section .text
+
+; ---------------------------------------------------------------------
+; reiniciar_modelo: W = 0, B = 0  (XOR de un registro consigo mismo = 0)
+; ---------------------------------------------------------------------
+reiniciar_modelo:
+    xorps   xmm1, xmm1              ; XMM1 = 0.0 (XOR consigo mismo)
+    movss   [peso_w], xmm1          ; W = 0
+    movss   [sesgo_b], xmm1         ; B = 0
+    movss   [mse], xmm1
+    ret
+
+; ---------------------------------------------------------------------
+; entrenar_epoca: recorre los 5 ejemplos, hace forward pass y ajusta
+; W y B por descenso de gradiente. Deja el MSE de la epoca en [mse].
+; ---------------------------------------------------------------------
+entrenar_epoca:
+    push    rcx
+    push    rsi
+    movss   xmm1, [peso_w]          ; XMM1 = W
+    movss   xmm2, [sesgo_b]         ; XMM2 = B
+    movss   xmm4, [alfa]            ; XMM4 = alfa
+    xorps   xmm8, xmm8              ; suma de errores al cuadrado = 0
+    lea     rsi, [datos_x]
+    xor     rcx, rcx                ; indice i = 0
+.bucle:
+    movss   xmm0, [rsi + rcx*4]     ; XMM0 = X[i]
+    ; --- salida deseada: Y_real = m*X + b ---
+    movss   xmm5, [m_obj]
+    mulss   xmm5, xmm0
+    addss   xmm5, [b_obj]
+    ; --- FORWARD PASS: Y_pred = X*W + B ---
+    movss   xmm3, xmm0
+    mulss   xmm3, xmm1
+    addss   xmm3, xmm2
+    ; --- ERROR = Y_real - Y_pred ---
+    movss   xmm6, xmm5
+    subss   xmm6, xmm3
+    ; --- acumular error^2 para el MSE ---
+    movss   xmm9, xmm6
+    mulss   xmm9, xmm6
+    addss   xmm8, xmm9
+    ; --- GRADIENTE: B += alfa*Error ; W += alfa*Error*X ---
+    movss   xmm7, xmm4
+    mulss   xmm7, xmm6              ; XMM7 = alfa * Error
+    addss   xmm2, xmm7              ; B = B + alfa*Error
+    mulss   xmm7, xmm0              ; XMM7 = alfa * Error * X
+    addss   xmm1, xmm7              ; W = W + Delta_W
+    ; --- siguiente ejemplo ---
+    inc     rcx
+    cmp     rcx, N_DATOS
+    jl      .bucle
+    ; --- guardar resultados ---
+    movss   [peso_w], xmm1
+    movss   [sesgo_b], xmm2
+    divss   xmm8, [n_datos_f]
+    movss   [mse], xmm8
+    pop     rsi
+    pop     rcx
+    ret
+
+
+==============================================================================
+ ARCHIVO: motor/salida.asm
+==============================================================================
+
+; =====================================================================
+; salida.asm  ::  Impresion en consola sin libreria C (solo sys_write)
+; =====================================================================
+bits 64
+default rel
+
+global imprimir, imprimir_cz, imprimir_entero, imprimir_decimal, imprimir_bits
+
+SYS_WRITE equ 1
+STDOUT    equ 1
+
+section .data
+punto        db '.'
+menos        db '-'
+txt_null     db 'null', 0
+align 16
+mascara_abs  dq 0x7FFFFFFFFFFFFFFF, 0x7FFFFFFFFFFFFFFF   ; apaga el bit de signo
+limite       dq 1.0e9
+; potencias de 10 en doble precision (QWORD IEEE 754) y en entero
+pot10_d      dq 1.0, 10.0, 100.0, 1000.0, 10000.0, 100000.0, 1000000.0
+             dq 10000000.0, 100000000.0, 1000000000.0
+pot10_i      dq 1, 10, 100, 1000, 10000, 100000, 1000000
+             dq 10000000, 100000000, 1000000000
+
+section .bss
+buf_num      resb 32                ; texto de un entero
+buf_frac     resb 16                ; texto de la parte decimal
+buf_bits     resb 64                ; texto de una cadena de bits
+
+section .text
+
+; imprimir(RSI = puntero, RDX = longitud)
+imprimir:
+    push    rax
+    push    rdi
+    push    rcx
+    push    r11
+    mov     eax, SYS_WRITE
+    mov     edi, STDOUT
+    syscall
+    pop     r11
+    pop     rcx
+    pop     rdi
+    pop     rax
+    ret
+
+; imprimir_cz(RSI = cadena terminada en 0)
+imprimir_cz:
+    push    rdx
+    xor     edx, edx
+.contar:
+    cmp     byte [rsi + rdx], 0
+    je      .escribir
+    inc     rdx
+    jmp     .contar
+.escribir:
+    call    imprimir
+    pop     rdx
+    ret
+
+; imprimir_entero(RAX = entero con signo)
+imprimir_entero:
+    push    rax
+    push    rbx
+    push    rcx
+    push    rdx
+    push    rsi
+    xor     ecx, ecx                ; bandera de negativo
+    test    rax, rax
+    jns     .positivo
+    neg     rax                     ; valor absoluto (complemento a 2)
+    mov     ecx, 1
+.positivo:
+    mov     rbx, 10
+    lea     rsi, [buf_num + 32]
+.digitos:
+    xor     edx, edx
+    div     rbx                     ; RAX = cociente, RDX = residuo
+    add     dl, '0'
+    dec     rsi
+    mov     [rsi], dl
+    test    rax, rax
+    jnz     .digitos
+    test    ecx, ecx
+    jz      .mostrar
+    dec     rsi
+    mov     byte [rsi], '-'
+.mostrar:
+    lea     rdx, [buf_num + 32]
+    sub     rdx, rsi
+    call    imprimir
+    pop     rsi
+    pop     rdx
+    pop     rcx
+    pop     rbx
+    pop     rax
+    ret
+
+; imprimir_decimal(XMM0 = double, EDI = cantidad de decimales 0..9)
+imprimir_decimal:
+    push    rax
+    push    rbx
+    push    rcx
+    push    rdx
+    push    rsi
+    push    r8
+    ; --- validar: si es NaN o muy grande se imprime null ---
+    movsd   xmm1, xmm0
+    andpd   xmm1, [mascara_abs]
+    comisd  xmm1, [limite]
+    jp      .invalido               ; NaN (no ordenado)
+    jae     .invalido
+    ; --- signo ---
+    xor     r8d, r8d
+    xorpd   xmm2, xmm2
+    comisd  xmm0, xmm2
+    jae     .escalar
+    mov     r8d, 1
+    movsd   xmm0, xmm1              ; usar valor absoluto
+.escalar:
+    mulsd   xmm0, [pot10_d + rdi*8]
+    cvtsd2si rax, xmm0              ; redondeo al mas cercano
+    mov     rbx, [pot10_i + rdi*8]
+    xor     edx, edx
+    div     rbx                     ; RAX = parte entera, RDX = fraccion
+    mov     rcx, rdx
+    test    r8d, r8d
+    jz      .entera
+    mov     rdx, rax
+    or      rdx, rcx
+    jz      .entera                 ; evitar "-0.000"
+    lea     rsi, [menos]
+    mov     edx, 1
+    call    imprimir
+.entera:
+    call    imprimir_entero
+    test    edi, edi
+    jz      .fin
+    lea     rsi, [punto]
+    mov     edx, 1
+    call    imprimir
+    ; --- parte decimal con ceros a la izquierda ---
+    mov     rax, rcx
+    lea     rsi, [buf_frac + 16]
+    mov     ecx, edi
+    mov     rbx, 10
+.frac:
+    xor     edx, edx
+    div     rbx
+    add     dl, '0'
+    dec     rsi
+    mov     [rsi], dl
+    dec     ecx
+    jnz     .frac
+    mov     edx, edi
+    call    imprimir
+    jmp     .fin
+.invalido:
+    lea     rsi, [txt_null]
+    call    imprimir_cz
+.fin:
+    pop     r8
+    pop     rsi
+    pop     rdx
+    pop     rcx
+    pop     rbx
+    pop     rax
+    ret
+
+; imprimir_bits(EDI = valor, ECX = cantidad de bits) - del mas significativo
+; al menos significativo, usando SHR y AND (mascara de 1 bit)
+imprimir_bits:
+    push    rax
+    push    rbx
+    push    rcx
+    push    rdx
+    push    rsi
+    lea     rsi, [buf_bits]
+    mov     ebx, ecx
+    xor     edx, edx
+.bit:
+    dec     ecx
+    mov     eax, edi
+    shr     eax, cl
+    and     eax, 1
+    add     al, '0'
+    mov     [rsi + rdx], al
+    inc     edx
+    test    ecx, ecx
+    jnz     .bit
+    mov     edx, ebx
+    call    imprimir
+    pop     rsi
+    pop     rdx
+    pop     rcx
+    pop     rbx
+    pop     rax
+    ret
+
+
+==============================================================================
+ ARCHIVO: motor/sistema.asm
+==============================================================================
+
+; =====================================================================
+; sistema.asm  ::  Llamadas al sistema Linux x86-64, RDTSC y conversion
+; =====================================================================
+bits 64
+default rel
+
+global leer_ciclos, leer_ns, leer_linea, texto_a_entero, limitar, salir
+
+SYS_READ          equ 0
+SYS_EXIT          equ 60
+SYS_CLOCK_GETTIME equ 228
+CLOCK_MONOTONIC   equ 1
+
+section .bss
+tiempo  resq 2                      ; struct timespec { segundos, nanosegundos }
+
+section .text
+
+; leer_ciclos -> RAX = contador de ciclos (EDX:EAX unidos en 64 bits)
+leer_ciclos:
+    push    rdx
+    rdtsc
+    shl     rdx, 32
+    or      rax, rdx
+    pop     rdx
+    ret
+
+; leer_ns -> RAX = tiempo monotono en nanosegundos
+leer_ns:
+    push    rdi
+    push    rsi
+    push    rcx
+    push    r11
+    mov     eax, SYS_CLOCK_GETTIME
+    mov     edi, CLOCK_MONOTONIC
+    lea     rsi, [tiempo]
+    syscall
+    mov     rax, [tiempo]
+    imul    rax, rax, 1000000000
+    add     rax, [tiempo + 8]
+    pop     r11
+    pop     rcx
+    pop     rsi
+    pop     rdi
+    ret
+
+; leer_linea(RSI = buffer, RDX = maximo) -> RAX = bytes leidos de stdin
+leer_linea:
+    push    rdi
+    push    rcx
+    push    r11
+    mov     eax, SYS_READ
+    xor     edi, edi                ; fd 0 = stdin
+    syscall
+    pop     r11
+    pop     rcx
+    pop     rdi
+    ret
+
+; texto_a_entero(RSI = texto ASCII) -> RAX = entero con signo
+; Los negativos se obtienen con NEG (complemento a 2).
+texto_a_entero:
+    push    rbx
+    push    rcx
+    push    rsi
+    xor     eax, eax
+    xor     ebx, ebx                ; bandera de signo
+    cmp     byte [rsi], '-'
+    jne     .digito
+    mov     ebx, 1
+    inc     rsi
+.digito:
+    movzx   ecx, byte [rsi]
+    sub     ecx, '0'
+    cmp     ecx, 9
+    ja      .fin                    ; no es digito (comparacion sin signo)
+    imul    rax, rax, 10
+    add     rax, rcx
+    inc     rsi
+    jmp     .digito
+.fin:
+    test    ebx, ebx
+    jz      .listo
+    neg     rax                     ; complemento a 2
+.listo:
+    pop     rsi
+    pop     rcx
+    pop     rbx
+    ret
+
+; limitar(RAX = valor, RDI = minimo, RSI = maximo) -> RAX dentro del rango
+limitar:
+    cmp     rax, rdi
+    jge     .no_menor
+    mov     rax, rdi
+.no_menor:
+    cmp     rax, rsi
+    jle     .no_mayor
+    mov     rax, rsi
+.no_mayor:
+    ret
+
+; salir(EDI = codigo)
+salir:
+    mov     eax, SYS_EXIT
+    syscall

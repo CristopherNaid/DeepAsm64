@@ -51,6 +51,7 @@ DeepAsm64/
 ├─ LEEME_PRIMERO.md         ← guía para el usuario (qué instalar, cómo empezar)
 ├─ PRIMER_MENSAJE_PARA_CLAUDE.txt
 ├─ .claude/skills/deepasm64-proyecto123/SKILL.md
+├─ CODIGO_FUENTE_TXT/       ← copia en .txt de todo el código (INDICE.txt, TODO_EL_CODIGO.txt)
 ├─ ENTREGABLES/             ← todo lo final, listo para imprimir o entregar (NO va a GitHub)
 │   ├─ 1. Presentacion/  (pptx 39 diapositivas con animaciones, pdf, HTML interactiva)
 │   ├─ 2. Documento/     (docx + pdf, 108 páginas)
@@ -77,6 +78,22 @@ DeepAsm64/
     ├─ carta/  carta.tex (carta al Lic. Edwin Vargas Yapura + anexos), cred.tex, credenciales.py, firmas/, fotos
     └─ word/   pipeline LaTeX → Word (paso1..paso5), reference.docx
 ```
+
+## Dónde editar cada cosa (archivos originales)
+| Quiero cambiar… | Archivo que se edita |
+|---|---|
+| La presentación PowerPoint | `presentacion/DeepAsm64_Presentacion.pptx` (en PowerPoint, directo). Para rehacerla entera: `presentacion/fuente/deck.js` |
+| El texto de las diapositivas / notas del orador (para leer rápido) | `presentacion/CONTENIDO_DIAPOSITIVAS.txt` (solo lectura: el cambio se hace en el .pptx o en deck.js) |
+| La presentación interactiva | `presentacion/fuente/interactiva.html` → `python gen_interactiva.py` |
+| El documento Word | `docs/DeepAsm64_Documentacion.docx` (en Word) y exportar a PDF |
+| El documento LaTeX | `docs/documentacion/parte1..4.tex` |
+| El motor | `motor/*.asm` |
+| La búsqueda del Estatuto/Reglamento | `normas/vectorizar.mjs`, `normas/indexar.mjs` |
+| La web | `web/components/*.js`, `web/app/*` |
+| Banner / tríptico | `feria/fuente/banner/banner.html`, `feria/fuente/triptico/triptico.html`, `feria/fuente/render/gen_*.py` |
+| Credenciales | `herramientas/carta/credenciales.py` |
+
+`CODIGO_FUENTE_TXT/` tiene **copias en texto** de todo el código (por carpetas, más `TODO_EL_CODIGO.txt`, `MOTOR_NASM_COMPLETO.txt` e `INDICE.txt`) para leer, imprimir o anexar. Si cambias un original, regenera esa carpeta con `python herramientas/generar_codigo_txt.py`.
 
 ## Comandos
 Windows: usa PowerShell para Node/Python y **WSL (Ubuntu)** para NASM, `make` y LaTeX. Desde WSL, la carpeta es `/mnt/c/DeepAsm64`.

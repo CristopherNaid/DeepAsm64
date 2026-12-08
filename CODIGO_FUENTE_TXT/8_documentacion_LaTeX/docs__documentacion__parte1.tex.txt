@@ -1,0 +1,507 @@
+// Archivo original: docs/documentacion/parte1.tex
+// (copia en texto; el archivo que se edita y ejecuta es el original)
+
+\begin{document}
+
+% ============================================================
+% PORTADA
+% ============================================================
+\begin{titlepage}
+    % Marco de la carátula (mismo formato del modelo): línea negra fina exterior,
+    % franja azul marino interior y esquinas entrelazadas en forma de greca.
+    % \margenMarco = distancia de la línea exterior al borde de la hoja.
+    \begin{tikzpicture}[remember picture, overlay]
+        \def\margenMarco{0.75cm}
+        \def\lado{0.42cm}     % lado del cuadrado de cada esquina
+        \def\gancho{0.52cm}   % hasta dónde se prolonga el cuadrado antes de seguir como borde
+        \definecolor{marcoAzul}{RGB}{0,0,128}
+        \definecolor{marcoNegro}{RGB}{25,25,25}
+        \coordinate (A) at ($(current page.north west) + (\margenMarco,-\margenMarco)$); % sup. izq.
+        \coordinate (B) at ($(current page.south east) + (-\margenMarco,\margenMarco)$); % inf. der.
+        \coordinate (C) at (A |- B); % inf. izq.
+        \coordinate (D) at (B |- A); % sup. der.
+        % 1) franja azul marino (pasa por debajo de las esquinas)
+        \draw[line width=4.7pt, color=marcoAzul]
+            ($(A)+(0.19cm,-0.19cm)$) rectangle ($(B)+(-0.19cm,0.19cm)$);
+        % 2) bordes rectos negros entre esquina y esquina
+        \begin{scope}[line width=1.1pt, color=marcoNegro, line cap=rect]
+            \draw[line width=0.75pt] ($(A)+(\gancho,0)$) -- ($(D)+(-\gancho,0)$);   % superior
+            \draw[line width=0.75pt] ($(C)+(\gancho,0)$) -- ($(B)+(-\gancho,0)$);   % inferior
+            \draw[line width=0.75pt] ($(A)+(0,-\gancho)$) -- ($(C)+(0,\gancho)$);   % izquierdo
+            \draw[line width=0.75pt] ($(D)+(0,-\gancho)$) -- ($(B)+(0,\gancho)$);   % derecho
+            % 3) esquinas entrelazadas (la misma figura reflejada en cada esquina)
+            \foreach \esq/\sx/\sy in {A/1/-1, D/-1/-1, C/1/1, B/-1/1} {
+                \begin{scope}[shift={(\esq)}, xscale=\sx, yscale=\sy]
+                    \draw (0,0) rectangle (\lado,\lado);
+                    \draw (0,\lado) -- (\gancho,\lado) -- (\gancho,0);
+                    \draw (\lado,0) -- (\lado,\gancho) -- (0,\gancho);
+                \end{scope}
+            }
+        \end{scope}
+    \end{tikzpicture}
+
+    \begin{center}
+        \vspace{-1cm}
+        {\LARGE \textbf{UNIVERSIDAD AUTÓNOMA}}\\
+        \vspace{0.2cm}
+        {\LARGE \textbf{GABRIEL RENÉ MORENO}}\\
+        \vspace{0.3cm}
+        {\Large \textbf{FACULTAD DE INGENIERÍA EN CIENCIAS DE LA}}\\
+        \vspace{0.1cm}
+        {\Large \textbf{COMPUTACIÓN Y TELECOMUNICACIONES}}\\
+        \vspace{0.1cm}
+
+        \begin{center}
+\includegraphics[width=0.25\textwidth]{escudo_ficct.png}
+        \end{center}
+
+        \vspace{0.1cm}
+        {\Large \textbf{DEEPASM 64: MOTOR DE INTELIGENCIA ARTIFICIAL EN ENSAMBLADOR x86-64 SIMD PARA LA VISUALIZACIÓN DEL APRENDIZAJE A NIVEL DE BITS, REGISTROS Y FORMATO IEEE~754}}\\
+        \vspace{0.2cm}
+        % --- Datos aún no definidos: completar cuando se confirmen ---
+        %{\large \textbf{ÁREA:} }\\
+        %\vspace{0.2cm}
+        %{\large \textbf{CATEGORÍA:} }\\
+        %\vspace{0.2cm}
+        %{\large \textbf{ASIGNATURAS:} } \\
+        %\vspace{0.3cm}
+        {\large \textbf{MATERIA:} Programación Ensamblador}\\
+        \vspace{0.2cm}
+        {\large \textbf{NÚMERO DE PROYECTO:} 123}\\
+        \vspace{0.3cm}
+\textbf{Tutor:}\\[0.3cm]
+% --- CÓDIGO ORIGINAL (Comentado, para cuando haya dos tutores) ---
+% \begin{tabular}{l l}
+%     MSc. Ing. Valentín Guzmán Flores & Nombre del Tutor 2 \\
+% \end{tabular}
+\begin{tabular}{c}
+    MSc. Ing. Valentín Guzmán Flores \\
+\end{tabular}
+
+        \vspace{0.3cm}
+        \textbf{Integrantes:}\\
+        \vspace{0.2cm}
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{l l l l l}
+            \multicolumn{1}{c}{\textbf{Nombre}} & \multicolumn{1}{c}{\textbf{Registro}} & \multicolumn{1}{c}{\textbf{Grupo}} & \multicolumn{1}{c}{\textbf{ORCID}} & \multicolumn{1}{c}{\textbf{Carrera}} \\
+            Azurduy Zambrana Angel Moisés   & 225000466 & MV & \href{https://orcid.org/0009-0003-4458-9355}{0009-0003-4458-9355} & Ing. Sistemas \\
+            Carballo Lopez Cristopher Naid  & 225000695 & SX & \href{https://orcid.org/0009-0000-6770-5505}{0009-0000-6770-5505} & Ing. Sistemas \\
+            Guzmán Colque Ruth Esther       & 225001519 & SX & \href{https://orcid.org/0009-0008-3275-0646}{0009-0008-3275-0646} & Ing. Sistemas \\
+            Magne Manzano Víctor Alejandro  & 225001845 & SX & \href{https://orcid.org/0009-0001-8467-2036}{0009-0001-8467-2036} & Ing. Sistemas \\
+            Rosa Cruz José María            & 225003015 & MV & \href{https://orcid.org/0009-0008-4250-7092}{0009-0008-4250-7092} & Ing. Sistemas \\
+        \end{tabular}}
+        \vfill
+        \textbf{Santa Cruz de la Sierra -- Bolivia}\\
+        \textbf{2026}
+        \vspace*{-0.7cm}
+    \end{center}
+\end{titlepage}
+
+% ============================================================
+% ÍNDICES
+% ============================================================
+\newpage
+\renewcommand{\contentsname}{\hfill\Large\bfseries ÍNDICE GENERAL\hfill}
+\tableofcontents
+\newpage
+\renewcommand{\listfigurename}{\hfill\Large\bfseries ÍNDICE DE FIGURAS\hfill}
+\listoffigures
+\newpage
+\renewcommand{\listtablename}{\hfill\Large\bfseries ÍNDICE DE TABLAS\hfill}
+\listoftables
+\newpage
+\renewcommand{\lstlistlistingname}{\hfill\Large\bfseries LISTA DE CÓDIGOS\hfill}
+\lstlistoflistings
+
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ============================================================
+\section{MARCO LÓGICO.}
+% ============================================================
+
+\subsection{Contexto y Antecedentes del Problema.}
+
+En la educación universitaria actual, el aprendizaje de la Inteligencia
+Artificial (IA) suele realizarse mediante lenguajes de alto nivel como
+\textbf{Python}, utilizando librerías como TensorFlow, PyTorch o
+Scikit-Learn. Si bien estos marcos de trabajo facilitan la creación rápida de
+modelos, ocultan por completo los mecanismos fundamentales del hardware: el
+uso de registros, las instrucciones vectoriales y el almacenamiento en
+formato de coma flotante de precisión simple (\textbf{IEEE~754}).
+
+Por otro lado, la enseñanza de la arquitectura de computadoras x86-64 y la
+programación en Ensamblador a menudo se limita a ejercicios aislados de
+laboratorio (operaciones aritméticas básicas, manejo de memoria, llamadas al
+sistema), sin conectarlos con aplicaciones de mayor impacto.
+\textbf{DeepAsm~64} une ambos mundos: toma un algoritmo fundamental de la IA
+(el Perceptrón o Neurona Artificial) y lo implementa $100\%$ en Ensamblador
+x86-64 nativo para Linux, mostrando en tiempo real cómo el microprocesador
+ajusta los bits de sus registros internos para ``aprender''. Además, el motor
+se publica en la nube mediante una página web responsive, de modo que
+cualquier persona puede entrenar la neurona y observar sus registros desde
+un celular.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.8}
+\caption{Resumen de limitaciones identificadas en la enseñanza de IA y Ensamblador}
+\label{tab:problemas_deepasm}
+\begin{tabular}{|p{0.3\textwidth}|p{0.6\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Limitación} & \textbf{Descripción} \\
+\hline
+IA como caja negra & Los frameworks de alto nivel ocultan cómo se
+manipulan los bits y registros durante el entrenamiento. \\
+\hline
+Ensamblador aislado & Los cursos de Ensamblador rara vez muestran
+aplicaciones modernas como el aprendizaje automático. \\
+\hline
+Percepción de sobrecarga & Se asume que la IA requiere infraestructura
+pesada incluso para tareas sencillas de regresión o clasificación. \\
+\hline
+Falta de visualización & No existen herramientas didácticas que expongan
+el formato IEEE~754 bit a bit durante el entrenamiento. \\
+\hline
+Acceso limitado & Las demostraciones de bajo nivel suelen quedar en la
+consola de una sola computadora y no son accesibles desde otros dispositivos. \\
+\hline
+\end{tabular}
+\end{table}
+
+\clearpage
+\subsection{Descripción y Planteamiento del Problema.}
+
+La falta de visibilidad del funcionamiento a bajo nivel de los algoritmos de
+IA genera dos deficiencias académicas y técnicas concretas:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{La ``caja negra'' de la IA:} el estudiante o el jurado
+    observa la evolución de la pérdida (\textit{loss}) o del peso como un
+    valor decimal que cambia ``mágicamente'' en pantalla, ignorando cómo los
+    registros SSE/SIMD realizan operaciones de suma y multiplicación sobre
+    mantisas y exponentes.
+    \item \textbf{Percepción incompleta del rendimiento:} existe la creencia
+    de que la IA siempre requiere infraestructura pesada, ignorando que el
+    código nativo puede ejecutar millones de iteraciones de aprendizaje en
+    pocos milisegundos, sin la sobrecarga (\textit{overhead}) de intérpretes
+    o máquinas virtuales.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1cm]
+    \node[nodo=red, text width=8cm, font=\bfseries, inner sep=10pt]
+      (p) at (0,0) {Falta de visibilidad a bajo nivel del\\ aprendizaje automático};
+
+    \node[nodo=blue, text width=3.8cm, minimum height=1.4cm, font=\small\bfseries] (c1) at (-5,-2.6) {IA como caja negra};
+    \node[nodo=blue, text width=3.8cm, minimum height=1.4cm, font=\small\bfseries] (c2) at (0,-2.6) {Ensamblador aislado de la IA};
+    \node[nodo=blue, text width=3.8cm, minimum height=1.4cm, font=\small\bfseries] (c3) at (5,-2.6) {Percepción de sobrecarga};
+
+    \node[nodo=orange, text width=3.8cm, minimum height=1.4cm] (e1) at (-5,-5.0) {No se comprende el formato IEEE~754};
+    \node[nodo=orange, text width=3.8cm, minimum height=1.4cm] (e2) at (0,-5.0) {Ensamblador percibido como obsoleto};
+    \node[nodo=orange, text width=3.8cm, minimum height=1.4cm] (e3) at (5,-5.0) {Rendimiento real subestimado};
+
+    \draw[flecha] (p.south) -- ++(0,-0.6) -| (c1.north);
+    \draw[flecha] (p.south) -- (c2.north);
+    \draw[flecha] (p.south) -- ++(0,-0.6) -| (c3.north);
+    \draw[flecha] (c1) -- (e1);
+    \draw[flecha] (c2) -- (e2);
+    \draw[flecha] (c3) -- (e3);
+
+    \node[etiqueta, anchor=east] at (-7.1,-2.6) {Causas};
+    \node[etiqueta, anchor=east] at (-7.1,-5.0) {Efectos};
+\end{tikzpicture}
+\caption{Árbol de causas y efectos de la problemática abordada por DeepAsm 64.}
+\label{fig:problema_deepasm}
+\end{figure}
+
+\clearpage
+\subsection{Justificación del Proyecto.}
+
+\subsubsection{Justificación Técnica e Ingeniería.}
+
+Desde el punto de vista técnico, el proyecto integra varias disciplinas
+fundamentales de la ingeniería en sistemas:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Arquitectura de Computadoras:} se trabaja directamente con
+    registros de propósito general (RAX, RBX, \ldots, R15), registros
+    vectoriales SSE (XMM0--XMM9) y llamadas al sistema (\textit{syscalls}) de
+    Linux de 64 bits, sin librerías intermedias.
+
+    \item \textbf{Inteligencia Artificial a Bajo Nivel:} se implementa la
+    propagación hacia adelante (\textit{forward pass}) y el descenso de
+    gradiente de un Perceptrón usando únicamente instrucciones escalares de
+    precisión simple (\texttt{movss}, \texttt{addss}, \texttt{subss},
+    \texttt{mulss}, \texttt{divss}, \texttt{comiss}).
+
+    \item \textbf{Representación Numérica:} se decodifican manualmente los
+    bits del formato \textbf{IEEE~754} (signo, exponente y mantisa)
+    directamente desde los registros XMM, usando desplazamientos
+    (\texttt{shr}) y máscaras de bits (\texttt{and}).
+
+    \item \textbf{Ingeniería de Software y Nube:} el motor se integra con un
+    servidor Node.js en AWS EC2, una página web Next.js en Vercel y una base
+    de datos PostgreSQL en Supabase, aplicando una arquitectura por capas.
+\end{enumerate}
+
+\subsubsection{Justificación Académica y Pedagógica.}
+
+\begin{itemize}
+    \item \textbf{Aprendizaje visible:} convierte un proceso abstracto (el
+    entrenamiento de una neurona) en algo observable bit a bit, en tiempo
+    real, frente al jurado.
+    \item \textbf{Aplicación de toda la asignatura:} sistemas numéricos,
+    complemento a 2, punto flotante, tipos de datos, variables de reserva,
+    \texttt{MOV}, \texttt{XOR}, \texttt{CMP} y saltos aparecen en el código
+    con una función concreta (Sección~\ref{sec:asignatura}).
+    \item \textbf{Revalorización del Ensamblador:} demuestra que el
+    Ensamblador sigue siendo relevante para entender el rendimiento real del
+    hardware, incluso en temas de vanguardia como la IA.
+    \item \textbf{Rendimiento medible:} con la instrucción \texttt{RDTSC} se
+    cuantifica objetivamente la velocidad de ejecución en ciclos de reloj.
+    \item \textbf{Accesibilidad:} la web responsive permite que el jurado
+    interactúe con el motor desde su propio celular.
+    \item \textbf{Costo de desarrollo nulo:} NASM, \texttt{ld}, GDB, Node.js y
+    Next.js son software libre; Vercel y Supabase ofrecen planes gratuitos y
+    AWS una capa gratuita sujeta a sus condiciones vigentes.
+\end{itemize}
+
+\clearpage
+\subsection{Formulación de Objetivos.}
+
+\subsubsection{Objetivo General.}
+
+Desarrollar un motor de Neurona Artificial en Ensamblador x86-64 puro
+(ensamblado con NASM sobre Linux de 64 bits) que entrene un modelo de
+regresión lineal, incorporando un visualizador de registros XMM a nivel de
+bits (IEEE~754) en consola, un contador de ciclos de reloj de la CPU
+(\texttt{RDTSC}) y una plataforma web responsive desplegada en la nube (AWS,
+Vercel y Supabase), con el fin de demostrar de manera interactiva, desde
+cualquier computadora o celular, el aprendizaje automático directamente en el
+hardware.
+
+\subsubsection{Objetivos Específicos.}
+
+\begin{enumerate}[label=$\Rightarrow$, leftmargin=*]
+    \item \textbf{Programación SSE nativa:} diseñar e implementar en
+    Ensamblador el \textit{forward pass} y la actualización de pesos mediante
+    descenso de gradiente con instrucciones escalares de precisión simple.
+    \item \textbf{Decodificador ANSI de formato IEEE~754:} crear rutinas
+    basadas en \texttt{shr} y máscaras \texttt{and} para extraer y pintar en
+    color el bit de signo (1 bit), el exponente (8 bits) y la mantisa (23
+    bits) almacenados en los registros XMM.
+    \item \textbf{Modo de demostración interactiva:} permitir controlar el
+    entrenamiento con el teclado, en modo \textit{paso a paso} o en modo
+    \textit{continuo} a máxima velocidad.
+    \item \textbf{Métricas de rendimiento:} integrar \texttt{RDTSC}
+    (\textit{Read Time-Stamp Counter}) para medir el entrenamiento en ciclos
+    de reloj y milisegundos.
+    \item \textbf{Aplicación de los contenidos de la asignatura:} usar de
+    forma explícita sistemas numéricos, complemento a 2, punto flotante, tipos
+    de datos, variables de reserva, \texttt{MOV}, \texttt{XOR},
+    \texttt{CMP} y saltos dentro del motor.
+    \item \textbf{Plataforma web responsive:} construir una página en
+    Next.js que controle el motor y muestre gráficas, el registro XMM1 bit a
+    bit y un laboratorio IEEE~754 interactivo, adaptada a celular y
+    computadora.
+    \item \textbf{Infraestructura en la nube:} ejecutar el binario NASM en un
+    servidor Linux x86-64 de AWS EC2, publicar la web en Vercel y registrar
+    el historial de ejecuciones en Supabase.
+\end{enumerate}
+
+% ============================================================
+\section{MARCO TEÓRICO.}
+% ============================================================
+
+\subsection{Arquitectura x86-64: Registros de Propósito General.}
+
+La arquitectura x86-64 extiende los registros de 32 bits de x86 a 64 bits
+(EAX $\rightarrow$ RAX, EBX $\rightarrow$ RBX, etc.) y añade ocho registros
+adicionales (R8--R15). Estos registros se emplean para el control de flujo,
+el direccionamiento de memoria y las llamadas al sistema mediante la
+instrucción \texttt{syscall}. En Linux de 64 bits, el número de la llamada se
+coloca en RAX y los argumentos en RDI, RSI, RDX, R10, R8 y R9. DeepAsm~64
+utiliza cuatro llamadas: \texttt{sys\_read} (0) para el teclado,
+\texttt{sys\_write} (1) para la pantalla, \texttt{sys\_exit} (60) para
+terminar y \texttt{clock\_gettime} (228) para medir el tiempo en
+nanosegundos.
+
+\subsection{Registros Vectoriales SSE/SIMD (XMM) y Precisión Simple.}
+
+El conjunto de instrucciones \textbf{SSE} (\textit{Streaming SIMD
+Extensions}) añade registros vectoriales de 128 bits (XMM0--XMM15), capaces de
+almacenar hasta cuatro flotantes de 32 bits en paralelo. DeepAsm~64 utiliza
+la porción escalar de 32 bits menos significativa (sufijo \texttt{ss},
+\textit{Scalar Single-precision}), evitando la antigua FPU x87.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.95cm, y=1cm]
+    \foreach \i/\lab in {0/{bits 127--96}, 1/{bits 95--64}, 2/{bits 63--32}} {
+        \draw[thick, fill=gray!12] (3.5*\i,0) rectangle (3.5*\i+3.5,1);
+        \node[font=\small, text=black!60] at (3.5*\i+1.75,0.5) {\lab};
+    }
+    \draw[very thick, fill=sgn!20, draw=sgn!80!black] (10.5,0) rectangle (14,1);
+    \node[font=\small\bfseries] at (12.25,0.5) {bits 31--0};
+    \draw[thick] (0,0) rectangle (14,1);
+    \node[font=\bfseries, anchor=east] at (-0.2,0.5) {XMM1};
+    \draw[flecha] (12.25,-0.2) -- (12.25,-0.9);
+    \node[nodo=blue, text width=5.2cm, anchor=north] at (12.25,-0.9)
+      {Escalar \texttt{ss} usado por DeepAsm 64\\(peso $W$ en IEEE~754)};
+    \node[etiqueta, anchor=north] at (5.25,-0.3) {Carriles no utilizados en modo escalar};
+\end{tikzpicture}
+\caption{Registro XMM de 128 bits y carril escalar de 32 bits utilizado por las instrucciones \texttt{ss}.}
+\label{fig:xmm}
+\end{figure}
+
+\subsection{Formato IEEE 754 de Punto Flotante de 32 bits.}
+
+El estándar \textbf{IEEE~754} define la representación binaria de números en
+coma flotante. En precisión simple (32 bits) se divide en tres campos: 1 bit
+de \textbf{signo} ($S$), 8 bits de \textbf{exponente} ($E$, con sesgo 127) y
+23 bits de \textbf{mantisa} ($M$). El valor representado es:
+
+\begin{equation}
+    valor = (-1)^{S} \times 1.M \times 2^{(E-127)}
+    \label{eq:ieee}
+\end{equation}
+
+Por ejemplo, el valor $2.5 = 1.25 \times 2^{1}$ se almacena con $S=0$,
+$E = 1 + 127 = 128 = 10000000_2$ y mantisa $0.25 = 0100\ldots0_2$, como se
+ilustra en la Figura~\ref{fig:ieee754}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.45cm, y=1cm]
+    \def\bits{0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}
+    \foreach \b [count=\i from 0] in \bits {
+        \ifnum\i=0 \def\c{sgn}\else\ifnum\i<9 \def\c{expo}\else\def\c{mant}\fi\fi
+        \draw[draw=\c!80!black, fill=\c!18, thick] (\i,0) rectangle (\i+1,1);
+        \node[font=\small\ttfamily\bfseries, text=\c!80!black] at (\i+0.5,0.5) {\b};
+    }
+    \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick, sgn]
+        (0,-0.1) -- (1,-0.1) node[midway, below=6pt, font=\footnotesize, text=sgn] {Signo};
+    \draw[decorate, decoration={brace, amplitude=6pt, mirror}, thick, expo]
+        (1,-0.1) -- (9,-0.1) node[midway, below=7pt, font=\footnotesize, text=expo, align=center] {Exponente (8 bits)\\ $E=128$};
+    \draw[decorate, decoration={brace, amplitude=6pt, mirror}, thick, mant]
+        (9,-0.1) -- (32,-0.1) node[midway, below=7pt, font=\footnotesize, text=mant, align=center] {Mantisa (23 bits)\\ $M=0.25$};
+    \node[font=\scriptsize, text=black!60] at (0.5,1.3) {31};
+    \node[font=\scriptsize, text=black!60] at (1.5,1.3) {30};
+    \node[font=\scriptsize, text=black!60] at (8.5,1.3) {23};
+    \node[font=\scriptsize, text=black!60] at (9.5,1.3) {22};
+    \node[font=\scriptsize, text=black!60] at (31.5,1.3) {0};
+\end{tikzpicture}
+\caption{Representación IEEE 754 del valor $2.5$ en 32 bits, con los colores usados en la consola y en la web de DeepAsm 64.}
+\label{fig:ieee754}
+\end{figure}
+
+\subsection{Complemento a 2 frente a Signo y Magnitud.}
+
+Los enteros con signo del procesador x86-64 se representan en
+\textbf{complemento a 2}: para obtener $-N$ se invierten todos los bits de
+$N$ y se suma 1, operación que realiza directamente la instrucción
+\texttt{neg}. En cambio, en IEEE~754 un número negativo solo cambia su bit de
+signo (representación de \textit{signo y magnitud}). DeepAsm~64 muestra ambas
+representaciones en pantalla, lo que permite comparar las dos formas en que
+el mismo procesador guarda un valor negativo.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{El valor $-3$ en complemento a 2 (16 bits) y en IEEE 754 (32 bits)}
+\label{tab:c2}
+\begin{tabular}{|p{0.32\textwidth}|p{0.58\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Representación} & \textbf{Bits} \\
+\hline
+$+3$ entero (16 bits) & \texttt{0000000000000011} \\ \hline
+$-3$ en complemento a 2 & \texttt{1111111111111101} \\ \hline
+$+3.0$ en IEEE 754 & \texttt{0 10000000 10000000000000000000000} \\ \hline
+$-3.0$ en IEEE 754 & \texttt{\textcolor{sgn}{1} 10000000 10000000000000000000000} \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Fundamentos del Perceptrón y Descenso de Gradiente.}
+
+El \textbf{Perceptrón} es el modelo más simple de neurona artificial: recibe
+una entrada $X$, la multiplica por un peso $W$, le suma un sesgo $B$ y
+produce una salida predicha $\hat{Y} = X \cdot W + B$. El error se calcula
+como $Error = Y_{real} - \hat{Y}$ y el \textbf{descenso de gradiente} ajusta
+los parámetros de forma iterativa:
+
+\begin{equation}
+    W_{nuevo} = W_{actual} + \alpha \cdot Error \cdot X,
+    \qquad
+    B_{nuevo} = B_{actual} + \alpha \cdot Error
+    \label{eq:gradiente}
+\end{equation}
+
+donde $\alpha$ es la tasa de aprendizaje. La calidad del modelo en cada
+época se mide con el error cuadrático medio sobre los $n$ ejemplos:
+
+\begin{equation}
+    MSE = \frac{1}{n}\sum_{i=1}^{n} \left(Y_{real,i} - \hat{Y}_i\right)^2
+    \label{eq:mse}
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+    \node[circle, draw=blue!60!black, fill=blue!12, thick, minimum size=1.1cm, font=\bfseries] (x) at (0,1.4) {$X$};
+    \node[circle, draw=gray!60!black, fill=gray!12, thick, minimum size=1.1cm, font=\bfseries] (one) at (0,-1.4) {$1$};
+    \node[circle, draw=red!60!black, fill=red!10, very thick, minimum size=1.6cm, font=\Large] (sum) at (4.5,0) {$\Sigma$};
+    \node[circle, draw=green!50!black, fill=green!12, thick, minimum size=1.1cm, font=\bfseries] (y) at (9.3,0) {$\hat{Y}$};
+    \node[nodo=orange, text width=3.4cm] (err) at (9.3,-2.8) {$Error = Y_{real} - \hat{Y}$\\ \footnotesize(XMM6)};
+    \node[nodo=purple, text width=3.4cm] (upd) at (4.5,-2.8) {Actualizar $W$ y $B$\\ \footnotesize(descenso de gradiente)};
+
+    \draw[flecha] (x) -- node[above, sloped, pos=0.45, font=\small] {$\times W$ (XMM1)} (sum);
+    \draw[flecha] (one) -- node[below, sloped, pos=0.45, font=\small] {$\times B$ (XMM2)} (sum);
+    \draw[flecha] (sum) -- node[above, font=\small] {XMM3} (y);
+    \draw[flecha] (y) -- (err);
+    \draw[flecha] (err) -- (upd);
+    \draw[flecha, dashed, draw=red!70!black] (upd) -- (sum);
+\end{tikzpicture}
+\caption{Modelo del Perceptrón implementado y registros XMM asociados a cada elemento.}
+\label{fig:perceptron}
+\end{figure}
+
+\subsection{Medición de Rendimiento a Nivel de Hardware: RDTSC.}
+
+La instrucción \texttt{RDTSC} (\textit{Read Time-Stamp Counter}) devuelve en
+EDX:EAX el número de ciclos de reloj transcurridos desde el encendido del
+procesador. Leyendo el contador antes y después de un bloque de
+entrenamiento se obtiene la cantidad de ciclos consumidos. El tiempo real se
+mide además con la llamada \texttt{clock\_gettime}, y ambas magnitudes se
+relacionan por la frecuencia del contador:
+
+\begin{equation}
+    t_{ms} = \frac{ciclos_{fin} - ciclos_{inicio}}{f_{TSC}} \times 1000
+    \label{eq:rdtsc}
+\end{equation}
+
+\subsection{Tecnologías Web y de Nube.}
+
+\begin{itemize}
+    \item \textbf{Next.js y React:} marco de trabajo para construir páginas
+    web interactivas. Sus \textit{API Routes} permiten ejecutar código en el
+    servidor, donde se guardan las claves secretas.
+    \item \textbf{Diseño responsive:} técnica de CSS (\textit{Grid}, consultas
+    \texttt{@media}) que adapta una misma página al ancho de un celular, una
+    tableta o un monitor.
+    \item \textbf{Node.js y Express:} entorno para ejecutar JavaScript en el
+    servidor y crear servicios HTTP; aquí, el servidor puente que ejecuta el
+    binario NASM.
+    \item \textbf{AWS EC2:} servicio de Amazon que ofrece máquinas virtuales
+    Linux. Es necesario porque el motor requiere un procesador x86-64 y
+    llamadas al sistema de Linux reales.
+    \item \textbf{Vercel:} plataforma que publica aplicaciones Next.js con
+    HTTPS a partir de un repositorio de GitHub.
+    \item \textbf{Supabase:} servicio de base de datos PostgreSQL con
+    seguridad a nivel de filas (\textit{Row Level Security}, RLS).
+\end{itemize}

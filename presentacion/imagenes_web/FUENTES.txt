@@ -1,0 +1,29 @@
+DeepAsm 64 - Proyecto N.º 123 - Imágenes de internet usadas en DeepAsm64_Feria_Proyecto123.pptx
+Todas son de Wikimedia Commons (uso libre con atribución). Se descargaron el 7/12/2026.
+
+da64_circuito.jpg      Portada (fondo)
+  "Macro circuit board.JPG" - Ingo Dierking - CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Macro_circuit_board.JPG
+
+da64_red_neuronal.png  Diapositiva 2 (la IA como caja negra)
+  "Neural network - Midjourney and Grok.png" - Midjourney (prompt sugerido por Grok) - Dominio público
+  https://commons.wikimedia.org/wiki/File:Neural_network_-_Midjourney_and_Grok.png
+
+da64_datacenter.jpg    Diapositiva 10 (arquitectura)
+  "BalticServers data center.jpg" - BalticServers.com - CC BY-SA 3.0
+  https://commons.wikimedia.org/wiki/File:BalticServers_data_center.jpg
+
+da64_uagrm.jpg         Diapositiva 13 (aplicación: Estatuto y Reglamento)
+  "Uagrm - Estatua de Gabriel René Moreno - panoramio.jpg" - vozachudo2004 - CC BY-SA 3.0
+  https://commons.wikimedia.org/wiki/File:Uagrm_-_Estatua_de_Gabriel_Ren%C3%A9_Moreno_-_panoramio.jpg
+
+da64_biblioteca.jpg    Diapositiva 14 (demostración)
+  "Books and Bookshelves in Mansueto Library.jpg" - Micheal Kaluba - CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Books_and_Bookshelves_in_Mansueto_Library.jpg
+
+da64_oblea.jpg         Diapositiva 15 (conclusiones)
+  "Multicrystalline silicon wafer with thin film iridescence.jpg" - Radiotrefoil - CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Multicrystalline_silicon_wafer_with_thin_film_iridescence.jpg
+
+Los créditos también están en la última diapositiva.
+Íconos: Font Awesome (react-icons), licencia CC BY 4.0.
