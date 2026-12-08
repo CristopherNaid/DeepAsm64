@@ -80,6 +80,9 @@ function entrenar(epocas) {
     pdf: await icono(fa.FaFilePdf, "FFFFFF"), cortar: await icono(fa.FaCut, "FFFFFF"), memoria: await icono(fa.FaMemory, "FFFFFF"),
     check: await icono(fa.FaCheck, "FFFFFF"), web: await icono(fa.FaGlobe, "FFFFFF"),
   };
+  // ecuaciones escritas en LaTeX (pdflatex + amsmath) y exportadas a PNG transparente de 600 ppp
+  const EQR = {"eq_w": 5.6947, "eq_bm25": 4.7221, "eq_mse": 3.1065, "eq_punto": 2.1486, "eq_b": 4.6641, "eq_tiempo": 3.9265, "eq_ieee": 5.8113, "eq_forward": 4.1974, "eq_idf": 4.6579, "eq_meta": 4.4427, "eq_25": 6.7107, "eq_error": 3.1447};
+  const ecuacion = (sl, obj, n, x, y, h) => sl.addImage({ objectName: obj, path: IMG(n + ".png"), x, y, h, w: h * EQR[n], altText: "Ecuacion " + n });
   const circulo = (s, name, x, y, d, color, data) => {
     s.addShape(pres.shapes.OVAL, { objectName: name + "c", x, y, w: d, h: d, fill: { color } });
     s.addImage({ objectName: name + "i", data, x: x + d * 0.24, y: y + d * 0.24, w: d * 0.52, h: d * 0.52 });
@@ -183,6 +186,9 @@ function entrenar(epocas) {
   const filas = [[{ text: "Registro", options: { bold: true, color: "FFFFFF", fill: { color: NAVY } } }, { text: "Guarda", options: { bold: true, color: "FFFFFF", fill: { color: NAVY } } }]]
     .concat(regs.map(([r, g], i) => [{ text: r, options: { fontFace: MONO, bold: true, color: RED, fill: { color: i % 2 ? "FFFFFF" : TINT } } }, { text: g, options: { color: INK, fill: { color: i % 2 ? "FFFFFF" : TINT } } }]));
   s.addTable(filas, { objectName: "a6_wipe_tabla", x: 5.3, y: 1.35, w: 4.2, colW: [1.4, 2.8], rowH: 0.42, fontSize: 13, border: { type: "solid", color: "D5DCE8", pt: 0.75 }, valign: "middle", margin: [0.04, 0.1, 0.04, 0.1] });
+  s.addImage({ objectName: "a7_fade_die", path: IMG("da64_die.jpg"), x: 5.3, y: 4.42, w: 4.2, h: 0.65, sizing: { type: "cover", w: 4.2, h: 0.65 } });
+  s.addShape(pres.shapes.RECTANGLE, { objectName: "a7_fade_dieb", x: 5.3, y: 4.74, w: 4.2, h: 0.33, fill: { color: NAVY, transparency: 20 }, line: { type: "none" } });
+  s.addText("Die de un procesador: allí viven los registros", { isTextBox: true, objectName: "a7_fade_diet", x: 5.38, y: 4.75, w: 4.0, h: 0.28, fontSize: 10, bold: true, color: "FFFFFF", margin: 0 });
   s.addNotes("x86-64 tiene registros generales de 64 bits como RAX; sus mitades bajas se llaman EAX, AX y AL. Para los reales usamos los registros XMM de 128 bits; las instrucciones escalares como mulss trabajan solo en el carril de los bits 31 a 0. Cada dato de la neurona tiene un registro fijo: XMM0 la entrada, XMM1 el peso, XMM2 el sesgo, XMM3 la predicción, XMM4 la tasa y XMM6 el error.");
 
   // ================= 5. IEEE 754 =================
@@ -203,10 +209,9 @@ function entrenar(epocas) {
     s.addText(t, { objectName: `a${g}_float_ley${g}t`, isTextBox: true, x: x + 0.15, y: 2.95, w: 2.5, h: 0.35, fontSize: 14, bold: true, color: c, margin: 0 });
     s.addText(d, { objectName: `a${g}_float_ley${g}d`, isTextBox: true, x: x + 0.15, y: 3.35, w: 2.5, h: 0.4, fontFace: MONO, fontSize: 13, color: INK, margin: 0 });
   });
-  s.addText([
-    { text: "Valor = 1.25 × 2¹ = 2.5", options: { bold: true, color: NAVY, breakLine: true } },
-    { text: "En memoria (little endian):  00 00 20 40", options: { fontFace: MONO, color: RED } },
-  ], { objectName: "a5_zoom_valor", isTextBox: true, x: 0.5, y: 4.15, w: 9, h: 0.8, fontSize: 16, align: "center", margin: 0 });
+  ecuacion(s, "a5_zoom_eqieee", "eq_ieee", 0.7, 4.08, 0.42);
+  ecuacion(s, "a5_zoom_eq25", "eq_25", 5.0, 4.08, 0.42);
+  s.addText("En memoria (little endian):  00 00 20 40", { objectName: "a6_fade_mem", isTextBox: true, x: 0.5, y: 4.62, w: 9, h: 0.35, fontFace: MONO, fontSize: 14, color: RED, align: "center", margin: 0 });
   s.addNotes("Así se guarda 2.5 en 32 bits: 0x40200000. El primer bit, en azul, es el signo: cero, positivo. Los ocho siguientes, en rojo, son el exponente: 128 menos el sesgo 127 da 1, o sea dos a la uno. Los 23 bits verdes son la mantisa: 1.25. 1.25 por 2 es 2.5. En memoria x86 guarda los bytes al revés, 00 00 20 40, porque es little endian.");
 
   // ================= 6. PERCEPTRÓN =================
@@ -227,13 +232,15 @@ function entrenar(epocas) {
   s.addText("error = Y − Ŷ  ajusta W y B", { objectName: "a5_wipe_l3t", isTextBox: true, x: 1.0, y: 3.32, w: 4.3, h: 0.35, fontSize: 13, color: RED, bold: true, align: "center", margin: 0 });
   s.addShape(pres.shapes.LINE, { objectName: "a5_wipe_l4", x: 5.22, y: 2.5, w: 0, h: 0.75, line: { color: RED, width: 2, dashType: "dash" } });
   s.addShape(pres.shapes.LINE, { objectName: "a5_wipe_l5", x: 1.07, y: 2.5, w: 0, h: 0.75, line: { color: RED, width: 2, dashType: "dash", beginArrowType: "triangle" } });
-  const fx = [["Ŷ = X·W + B", "mulss · addss"], ["Error = Y − Ŷ", "subss"], ["B ← B + α·Error", "mulss · addss"], ["W ← W + α·Error·X", "mulss · addss"]];
+  const fx = [["eq_forward", "mulss · addss"], ["eq_error", "subss"], ["eq_b", "mulss · addss"], ["eq_w", "mulss · addss"]];
   fx.forEach(([f, ins], i) => {
-    tarjeta(s, `a${6 + i}_float_fx${i}`, 6.15, 1.3 + i * 0.9, 3.35, 0.75, i % 2 ? "FFFFFF" : TINT);
-    s.addText(f, { objectName: `a${6 + i}_float_fx${i}t`, isTextBox: true, x: 6.3, y: 1.33 + i * 0.9, w: 3.1, h: 0.38, fontSize: 15, bold: true, color: INK, margin: 0 });
-    s.addText(ins, { objectName: `a${6 + i}_float_fx${i}i`, isTextBox: true, x: 6.3, y: 1.7 + i * 0.9, w: 3.1, h: 0.3, fontFace: MONO, fontSize: 12, color: RED, margin: 0 });
+    tarjeta(s, `a${6 + i}_float_fx${i}`, 6.15, 1.3 + i * 0.9, 3.35, 0.75, "FFFFFF");
+    ecuacion(s, `a${6 + i}_float_fx${i}t`, f, 6.3, 1.36 + i * 0.9, 0.34);
+    s.addText(ins, { objectName: `a${6 + i}_float_fx${i}i`, isTextBox: true, x: 6.3, y: 1.73 + i * 0.9, w: 3.1, h: 0.28, fontFace: MONO, fontSize: 12, color: RED, margin: 0 });
   });
-  s.addText("Cinco ejemplos por época; el peso y el sesgo se corrigen después de cada ejemplo.", { isTextBox: true, x: 0.5, y: 4.2, w: 5.3, h: 0.6, fontSize: 13, color: MUTED, margin: 0 });
+  s.addText("Error de cada época:", { objectName: "a10_fade_msel", isTextBox: true, x: 0.6, y: 3.85, w: 2.2, h: 0.35, fontSize: 13, bold: true, color: NAVY, margin: 0 });
+  ecuacion(s, "a10_fade_mse", "eq_mse", 0.6, 4.2, 0.75);
+  s.addText("con n = 5 ejemplos por época", { objectName: "a10_fade_msen", isTextBox: true, x: 3.3, y: 4.45, w: 2.6, h: 0.3, fontSize: 12, color: MUTED, margin: 0 });
   s.addNotes("El perceptrón multiplica la entrada por el peso y le suma el sesgo: esa es la predicción. Se compara con el valor real y el error vuelve hacia atrás para corregir el peso y el sesgo. A la derecha está cada fórmula con la instrucción SSE que la hace: mulss multiplica, addss suma y subss resta.");
 
   // ================= 7. BUCLE NASM =================
@@ -342,12 +349,12 @@ function entrenar(epocas) {
     [ic.check, GREEN, "5. Evaluación", "eval.mjs: 14 preguntas de prueba; la correcta sale en el top 3 en 12."],
   ];
   pasos.forEach(([d, c, t, txt], i) => {
-    const x = 0.5 + i * 1.86;
-    tarjeta(s, `a${1 + i}_float_ps${i}`, x, 1.3, 1.7, 2.9);
+    const x = 0.5 + i * 1.82;
+    tarjeta(s, `a${1 + i}_float_ps${i}`, x, 1.3, 1.66, 2.9);
     circulo(s, `a${1 + i}_float_ps${i}i`, x + 0.5, 1.45, 0.7, c, d);
     s.addText(t, { objectName: `a${1 + i}_float_ps${i}t`, isTextBox: true, x: x + 0.1, y: 2.25, w: 1.5, h: 0.5, fontSize: 13, bold: true, color: INK, align: "center", valign: "middle", margin: 0 });
     s.addText(txt, { objectName: `a${1 + i}_float_ps${i}d`, isTextBox: true, x: x + 0.1, y: 2.78, w: 1.5, h: 1.35, fontSize: 11, color: MUTED, align: "center", valign: "top", margin: 0 });
-    if (i < 4) s.addShape(pres.shapes.CHEVRON, { objectName: `a${1 + i}_float_ps${i}f`, x: x + 1.72, y: 2.6, w: 0.12, h: 0.2, fill: { color: "9FB3D1" }, line: { type: "none" } });
+    if (i < 4) s.addShape(pres.shapes.CHEVRON, { objectName: `a${1 + i}_float_ps${i}f`, x: x + 1.68, y: 2.6, w: 0.12, h: 0.2, fill: { color: "9FB3D1" }, line: { type: "none" } });
   });
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: "a6_zoom_cons", x: 0.5, y: 4.4, w: 9.0, h: 0.62, rectRadius: 0.08, fill: { color: NAVY }, line: { type: "none" } });
   s.addText([
@@ -356,6 +363,24 @@ function entrenar(epocas) {
     { text: "comiss", options: { fontFace: MONO, bold: true, color: GOLD } },
   ], { objectName: "a6_zoom_const", isTextBox: true, x: 0.65, y: 4.4, w: 8.7, h: 0.62, fontSize: 13, valign: "middle", margin: 0 });
   s.addNotes("Así preparamos, o entrenamos, el motor para que responda bien. Primero extrajimos los 361 artículos de los PDF oficiales. Los partimos en 474 pasajes que se solapan. Armamos un vocabulario de 2 308 palabras normalizadas con pesos BM25, donde las palabras más raras pesan más. Cada pasaje se guardó como un vector de reales IEEE 754 en el archivo indice.bin. Y lo evaluamos con 14 preguntas: en 12 la respuesta correcta sale entre las tres primeras. Al preguntar, la pregunta se convierte en vector y el motor NASM la compara con los 474 pasajes.");
+
+  // ================= FÓRMULAS DE LA BÚSQUEDA =================
+  s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Aplicación" });
+  s.addText("Las fórmulas que usa el motor", { placeholder: "title" });
+  s.addImage({ objectName: "a1_fade_bin", path: IMG("da64_binario.jpg"), x: 0.5, y: 1.2, w: 2.2, h: 3.9, sizing: { type: "cover", w: 2.2, h: 3.9 } });
+  const fbloq = [
+    ["Peso BM25 de cada palabra t en el pasaje p", "eq_bm25", 0.62, "k₁ = 1.2 · b = 0.6 · |p| = largo del pasaje"],
+    ["Rareza de la palabra (N = 474 pasajes)", "eq_idf", 0.5, "nₜ = pasajes que contienen la palabra"],
+    ["Puntaje de la pregunta q contra el pasaje p", "eq_punto", 0.62, "lo calcula consulta.asm con mulps y addps"],
+  ];
+  fbloq.forEach(([t, n, h, nota], i) => {
+    const y = 1.2 + i * 1.32;
+    tarjeta(s, `a${2 + i}_float_fb${i}`, 2.95, y, 6.55, 1.2);
+    s.addText(t, { objectName: `a${2 + i}_float_fb${i}t`, isTextBox: true, x: 3.1, y: y + 0.05, w: 6.3, h: 0.3, fontSize: 12, bold: true, color: NAVY, margin: 0 });
+    ecuacion(s, `a${2 + i}_float_fb${i}e`, n, 3.15, y + 0.38, h);
+    s.addText(nota, { objectName: `a${2 + i}_float_fb${i}n`, isTextBox: true, x: 3.1 + h * EQR[n] + 0.3, y: y + 0.45, w: Math.max(1.2, 6.2 - h * EQR[n] - 0.3), h: 0.6, fontSize: 10.5, color: MUTED, margin: 0, valign: "middle" });
+  });
+  s.addNotes("Estas son las fórmulas del motor de búsqueda. Cada palabra de cada pasaje recibe un peso BM25: depende de cuántas veces aparece, del largo del pasaje y de qué tan rara es la palabra. La rareza se mide con el IDF sobre los 474 pasajes. Y el puntaje de un pasaje es el producto punto entre el vector de la pregunta y el del pasaje: una suma de 2 308 productos que el motor hace de cuatro en cuatro con mulps y addps.");
 
   // ================= 12. EL MOTOR SIMD =================
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Aplicación" });
@@ -397,6 +422,21 @@ function entrenar(epocas) {
   s.addText([{ text: "En vivo: ", options: { bold: true, color: NAVY } }, { text: "deepasm64.vercel.app", options: { bold: true, color: RED, hyperlink: { url: "https://deepasm64.vercel.app" } } }],
     { objectName: "a7_zoom_link", isTextBox: true, x: 0.5, y: 4.67, w: 3.85, h: 0.35, fontSize: 14, margin: 0 });
   s.addNotes("Ahora la demostración en vivo en deepasm64.vercel.app. Preguntamos ¿quiénes conforman el ICU? y el motor NASM, que corre en la nube, devuelve el artículo 25 del Estatuto, con su capítulo y sección. Abajo se ven los ciclos de reloj que tomó la consulta: alrededor de un millón. Para el uso de la palabra encuentra el artículo 51 del Reglamento.");
+
+  // ================= DEMOSTRACIÓN 2 =================
+  s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Aplicación" });
+  s.addText("Demostración: pregúntale al Reglamento", { placeholder: "title" });
+  s.addImage({ objectName: "a1_fade_mazo", path: IMG("da64_mazo.jpg"), x: 0.5, y: 1.15, w: 3.0, h: 2.2, sizing: { type: "cover", w: 3.0, h: 2.2 } });
+  tarjeta(s, "a2_float_preg", 0.5, 3.5, 3.0, 1.55, TINT);
+  s.addText([
+    { text: "Pregunta", options: { bold: true, color: NAVY, breakLine: true } },
+    { text: "¿Cuánto tiempo tiene un consejero para hacer uso de la palabra?", options: { color: INK, breakLine: true } },
+    { text: "→ Reglamento · Art. 51", options: { bold: true, color: RED } },
+  ], { objectName: "a2_float_pregt", isTextBox: true, x: 0.65, y: 3.55, w: 2.75, h: 1.45, fontSize: 12, margin: 0, valign: "middle" });
+  s.addImage({ objectName: "a3_fade_regl", path: IMG("web_regl_crop.jpg"), x: 3.75, y: 1.15, w: 5.75, h: 5.75 * 380 / 635, shadow: sombra() });
+  s.addText([{ text: "5 minutos", options: { bold: true, color: RED } }, { text: " por intervención (10 en la etapa en grande) · ", options: { color: INK } }, { text: "≈ 1,17 M ciclos", options: { bold: true, color: NAVY } }],
+    { objectName: "a4_zoom_res", isTextBox: true, x: 3.75, y: 4.72, w: 5.75, h: 0.35, fontSize: 13, margin: 0, align: "center" });
+  s.addNotes("Segunda pregunta: ¿cuánto tiempo tiene un consejero para hacer uso de la palabra? El motor encuentra el artículo 51 del Reglamento General y de Debates, Uso de la Palabra: cinco minutos por intervención, diez en la etapa en grande. La consulta tomó alrededor de 1,17 millones de ciclos de reloj en el motor NASM en la nube.");
 
   // ================= 14. ARQUITECTURA =================
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Aplicación" });
@@ -481,7 +521,7 @@ function entrenar(epocas) {
   s.addImage({ objectName: "a8_zoom_qr", path: IMG("qr_github.png"), x: 7.46, y: 3.06, w: 1.28, h: 1.28 });
   s.addText("PROYECTO N.º 123", { objectName: "a8_zoom_n", isTextBox: true, x: 6.65, y: 4.5, w: 2.9, h: 0.38, fontFace: "Cambria", fontSize: 18, bold: true, color: "FFFFFF", align: "center", fill: { color: RED }, margin: 0, valign: "middle" });
   s.addText("Tutor: MSc. Ing. Valentín Guzmán Flores  ·  deepasm64.vercel.app  ·  github.com/CristopherNaid/DeepAsm64", { isTextBox: true, x: 0.5, y: 4.85, w: 6.0, h: 0.28, fontSize: 9, color: "CADCFC", margin: 0 });
-  s.addText("Imágenes: Wikimedia Commons — Ingo Dierking (CC BY-SA 4.0), BalticServers.com (CC BY-SA 3.0), vozachudo2004 (CC BY-SA 3.0), Micheal Kaluba (CC BY-SA 4.0), Radiotrefoil (CC BY-SA 4.0). Detalle en imagenes_web/FUENTES.txt",
+  s.addText("Imágenes: Wikimedia Commons — Ingo Dierking (CC BY-SA 4.0), BalticServers.com (CC BY-SA 3.0), vozachudo2004 (CC BY-SA 3.0), Micheal Kaluba (CC BY-SA 4.0), Radiotrefoil (CC BY-SA 4.0), Martijn Boer (dominio público), Cncplayer (CC BY-SA 3.0), Chris Potter (CC BY 2.0). Detalle en imagenes_web/FUENTES.txt",
     { isTextBox: true, x: 0.5, y: 5.13, w: 9.0, h: 0.38, fontSize: 7.5, color: "9FB3D1", margin: 0 });
   s.addNotes("Muchas gracias por su atención. Somos Cristopher, Angel, Ruth, Víctor y José. La aplicación está en deepasm64.vercel.app y el código en GitHub, en el QR. Quedamos atentos a sus preguntas.");
   const out = process.argv[2] || "DeepAsm64_Feria_Proyecto123.pptx";

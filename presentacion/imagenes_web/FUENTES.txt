@@ -5,7 +5,7 @@ da64_circuito.jpg      Portada (fondo)
   "Macro circuit board.JPG" - Ingo Dierking - CC BY-SA 4.0
   https://commons.wikimedia.org/wiki/File:Macro_circuit_board.JPG
 
-da64_red_neuronal.png  Diapositiva 2 (la IA como caja negra)
+da64_red_neuronal.png  (ya no se usa en la presentación)
   "Neural network - Midjourney and Grok.png" - Midjourney (prompt sugerido por Grok) - Dominio público
   https://commons.wikimedia.org/wiki/File:Neural_network_-_Midjourney_and_Grok.png
 
@@ -27,3 +27,20 @@ da64_oblea.jpg         Diapositiva 15 (conclusiones)
 
 Los créditos también están en la última diapositiva.
 Íconos: Font Awesome (react-icons), licencia CC BY 4.0.
+
+Agregadas el 8/12/2026:
+
+da64_die.jpg           Diapositiva 4 (registros)
+  "DEC Alpha 21066-AA CPU die shot - 27776409539.jpg" - Martijn Boer - Dominio público
+  https://commons.wikimedia.org/wiki/File:DEC_Alpha_21066-AA_CPU_die_shot_-_27776409539.jpg
+
+da64_binario.jpg       Diapositiva 12 (fórmulas del motor)
+  "Binary Code.jpg" - Cncplayer - CC BY-SA 3.0
+  https://commons.wikimedia.org/wiki/File:Binary_Code.jpg
+
+da64_mazo.jpg          Diapositiva 15 (demostración con el Reglamento)
+  "3D Judges Gavel.jpg" - Chris Potter - CC BY 2.0
+  https://commons.wikimedia.org/wiki/File:3D_Judges_Gavel.jpg
+
+Ecuaciones: escritas en LaTeX (amsmath) y exportadas a PNG con presentacion/fuente/gen_ecuaciones.py.
+Capturas de la web: propias (deepasm64.vercel.app).

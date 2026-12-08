@@ -106,7 +106,7 @@ Windows: usa PowerShell para Node/Python y **WSL (Ubuntu)** para NASM, `make` y 
 | Evaluar la búsqueda | `normas/` | `node eval.mjs` (hoy: 8/14 primero, 12/14 en el top 3) |
 | Puente | `puente/` | `npm install`, copiar `.env.example` a `.env`, `npm start` (puerto 3001) |
 | Web | `web/` | `npm install`, copiar `.env.example` a `.env.local`, `npm run dev` → http://localhost:3000 |
-| Regenerar el PowerPoint | `presentacion/fuente/` | `npm install` → `node deck.js` → `python animar.py DeepAsm64_Presentacion.pptx DeepAsm64_Presentacion.pptx 3,8,16,24,31,35` → copiar a `presentacion/` |
+| Regenerar el PowerPoint | `presentacion/fuente/` | `npm install` → `node deck.js` → `python ids_unicos.py DeepAsm64_Presentacion.pptx DeepAsm64_Presentacion.pptx` → `python animar.py DeepAsm64_Presentacion.pptx DeepAsm64_Presentacion.pptx 3,8,16,24,31,35` → copiar a `presentacion/` (sin `ids_unicos.py`, PowerPoint 2016 pide «Reparar») |
 | Regenerar la HTML interactiva | `presentacion/fuente/` | `python gen_interactiva.py` |
 | Banner, tríptico y logos | `feria/fuente/render/` | `pip install playwright pillow qrcode` + `playwright install chromium`, luego `python generar_todo.py` |
 | Credenciales | `herramientas/carta/` | `python credenciales.py` (necesita Pillow) |
@@ -134,3 +134,6 @@ Windows: usa PowerShell para Node/Python y **WSL (Ubuntu)** para NASM, `make` y 
 - `Entrenar` tiene además un respaldo en el navegador (mismo algoritmo con `Math.fround`).
 - **Presentación de feria:** `presentacion/DeepAsm64_Feria_Proyecto123.pptx` (18 diapositivas, logos UAGRM, FICCT e Instituto de Investigación FICCT; generador en `presentacion/fuente/feria_presentacion.js`). Para PowerPoint 2016: ids de forma únicos (`ids_unicos.py`) e imágenes de 700 px o menos, o pide reparar.
 - Subir cambios a GitHub: doble clic en `actualizar_github.bat` (deja el registro en `actualizar_github_log.txt`).
+- **Presentación de feria (versión del 8/12):** 20 diapositivas. Las ecuaciones están escritas en LaTeX (`presentacion/fuente/gen_ecuaciones.py`, con pdflatex) y van como imágenes PNG transparentes. Las imágenes libres y sus créditos están en `presentacion/imagenes_web/`.
+- La presentación oficial de 39 diapositivas ya abre sin «Reparar»: el problema eran ids de forma repetidos (se corrigió con `ids_unicos.py` y se rehicieron las animaciones).
+- **Despliegue sin costo:** no se usa AWS ni Google Cloud (piden tarjeta). Todo corre en Vercel (plan gratuito).
