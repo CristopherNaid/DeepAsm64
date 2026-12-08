@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Cpu, Pause, Play, SkipBack, StepBack, StepForward } from "lucide-react";
 import RegistroBits from "./RegistroBits";
 import Grafica from "./Grafica";
-import { formatear, conMiles } from "@/lib/ieee754";
+import { formatear, conMiles, bitsDeFloat } from "@/lib/ieee754";
 
 const AZUL = "#1e5ac8";
 const ROJO = "#c82828";
@@ -17,6 +17,30 @@ const EJEMPLOS = [
   { nombre: "Y = −2X + 4", m: -2, b: 4 },
   { nombre: "Y = 0.5X − 1", m: 0.5, b: -1 },
 ];
+
+// Respaldo sin servidor: el mismo algoritmo de nucleo.asm (entrenar_epoca) con reales de 32 bits.
+// Math.fround redondea cada operacion como lo hacen mulss / addss / subss.
+function entrenarEnNavegador({ m, b, alfa, epocas }) {
+  const f = Math.fround;
+  const a = f(alfa), mo = f(m), bo = f(b);
+  let w = 0, s = 0;
+  const lista = [];
+  for (let e = 1; e <= epocas; e++) {
+    let suma = 0;
+    for (let x = 0; x < 5; x++) {
+      const yReal = f(f(mo * x) + bo);
+      const yPred = f(f(x * w) + s);
+      const err = f(yReal - yPred);
+      suma = f(suma + f(err * err));
+      let d = f(a * err);
+      s = f(s + d);
+      d = f(d * x);
+      w = f(w + d);
+    }
+    lista.push({ epoca: e, w, b: s, mse: f(suma / 5), bits_w: bitsDeFloat(w), bits_b: bitsDeFloat(s), ciclos: null });
+  }
+  return { parametros: { m, b, alfa, epocas }, epocas: lista, resumen: { ciclos_total: null }, local: true };
+}
 
 export default function Entrenar() {
   const [m, setM] = useState(2.5);
@@ -42,9 +66,15 @@ export default function Entrenar() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ m, b, alfa, epocas }),
       });
-      const json = await r.json();
-      if (!r.ok) throw new Error(json.error || "El motor no respondió.");
-      setDatos(json);
+      const json = await r.json().catch(() => ({}));
+      if (r.status === 503 || r.status === 502) {
+        // Sin servidor AWS: se usa el respaldo en el navegador
+        setDatos(entrenarEnNavegador({ m, b, alfa, epocas }));
+      } else if (!r.ok) {
+        throw new Error(json.error || "El motor no respondió.");
+      } else {
+        setDatos(json);
+      }
       setIndice(0);
       setReproduciendo(true);
       visor.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -191,10 +221,17 @@ export default function Entrenar() {
               />
             </div>
 
-            <p className="nota">
-              Ciclos de reloj (RDTSC) de toda la ejecución: <strong>{conMiles(datos.resumen?.ciclos_total)}</strong>.
-              Esta época: {conMiles(actual?.ciclos)} ciclos.
-            </p>
+            {datos.local ? (
+              <p className="nota">
+                Servidor AWS no disponible: se muestra el mismo algoritmo de <code>nucleo.asm</code> calculado en el navegador
+                con reales de 32 bits (IEEE 754). Los ciclos RDTSC solo se miden con el motor NASM real.
+              </p>
+            ) : (
+              <p className="nota">
+                Ciclos de reloj (RDTSC) de toda la ejecución: <strong>{conMiles(datos.resumen?.ciclos_total)}</strong>.
+                Esta época: {conMiles(actual?.ciclos)} ciclos.
+              </p>
+            )}
           </>
         )}
       </section>

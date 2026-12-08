@@ -77,9 +77,6 @@ Cada .txt es una copia de un archivo del proyecto. Para modificar, editar el ORI
 8_documentacion_LaTeX        docs/documentacion/parte4.tex                                   543 líneas
 8_documentacion_LaTeX        docs/documentacion/preambulo.tex                                222 líneas
 9_herramientas               herramientas/README.md                                            9 líneas
-9_herramientas               herramientas/carta/carta.tex                                    116 líneas
-9_herramientas               herramientas/carta/cred.tex                                       7 líneas
-9_herramientas               herramientas/carta/credenciales.py                              102 líneas
 9_herramientas               herramientas/generar_codigo_txt.py                               92 líneas
 9_herramientas               herramientas/word/cmp_idx.py                                     10 líneas
 9_herramientas               herramientas/word/lo_indices.py                                  31 líneas
