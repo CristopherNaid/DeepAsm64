@@ -88,6 +88,7 @@ export default function Normativa() {
       r = await busquedaLocal(q);
     }
     setResultado(r); setCargando(false);
+    if (r.monitor) setMonitor(r.monitor);
     setSesion((s) => {
       const art = { ...s.articulos };
       for (const a of r.articulos.slice(0, 3)) { const k = `${nombreDoc(a)} ${a.num}`; art[k] = (art[k] || 0) + 1; }
@@ -121,7 +122,18 @@ export default function Normativa() {
       <div className="normativa__col">
         <section className="historial">
           <h2><BookOpenCheck size={20} aria-hidden="true" /> Consulta del Estatuto y del Reglamento</h2>
-          <p className="nota">Aplicación de DeepAsm 64: el motor en ensamblador compara tu pregunta con los 361 artículos del Estatuto Orgánico de la UAGRM y del Reglamento General y de Debates del ICU usando instrucciones SIMD (mulps, addps).</p>
+          <p className="nota">Aplicación principal de DeepAsm 64: el motor en ensamblador x86-64 compara tu pregunta con los 361 artículos del Estatuto Orgánico de la UAGRM (246) y del Reglamento General y de Debates del ICU (115) usando instrucciones SIMD (movaps, mulps, addps) y te muestra el artículo que responde.</p>
+          <details className="nota" style={{ marginTop: 8 }}>
+            <summary style={{ cursor: "pointer", fontWeight: 600 }}>¿Cómo se preparó (entrenó) el motor para responder?</summary>
+            <ol style={{ paddingLeft: 18, lineHeight: 1.6, marginTop: 6 }}>
+              <li><strong>Extracción:</strong> se leyeron los PDF oficiales y se separó cada artículo (246 del Estatuto y 115 del Reglamento).</li>
+              <li><strong>Pasajes:</strong> los artículos largos se partieron en 474 pasajes que se solapan, para no perder contexto.</li>
+              <li><strong>Vocabulario y pesos BM25:</strong> cada palabra (normalizada, sin tildes y con su raíz) es una de las 2 308 dimensiones; las palabras raras pesan más (IDF).</li>
+              <li><strong>Índice binario:</strong> cada pasaje se guardó como un vector de 2 308 reales de 32 bits (IEEE 754) en <code>indice.bin</code>.</li>
+              <li><strong>Consulta:</strong> la pregunta se convierte en otro vector y el motor NASM calcula 474 productos punto con SIMD (4 reales por instrucción) y ordena los mejores con <code>comiss</code>.</li>
+              <li><strong>Evaluación:</strong> con 14 preguntas de prueba, la respuesta correcta sale entre las 3 primeras en 12 casos.</li>
+            </ol>
+          </details>
           <form onSubmit={(e) => { e.preventDefault(); consultar(); }} style={{ display: "flex", gap: 8, marginTop: 12 }}>
             <input value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder="Escribe tu pregunta…" maxLength={300}
               style={{ flex: 1, padding: "10px 12px", borderRadius: 10, border: "1px solid #cfd8e3", fontSize: 16 }} />

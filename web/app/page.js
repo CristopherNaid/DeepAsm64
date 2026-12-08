@@ -12,17 +12,17 @@ import PruebaEscritorio from "@/components/PruebaEscritorio";
 import Normativa from "@/components/Normativa";
 
 const SECCIONES = [
-  { id: "entrenar", nombre: "Entrenar", Icono: BrainCircuit, Componente: Entrenar },
+  { id: "normativa", nombre: "Estatuto y Reglamento", Icono: BookOpenCheck, Componente: Normativa },
+  { id: "entrenar", nombre: "Entrenar la neurona", Icono: BrainCircuit, Componente: Entrenar },
   { id: "bits", nombre: "IEEE 754", Icono: Binary, Componente: Laboratorio },
   { id: "prueba", nombre: "Prueba de escritorio", Icono: ClipboardList, Componente: PruebaEscritorio },
   { id: "velocidad", nombre: "Velocidad", Icono: Gauge, Componente: Velocidad },
-  { id: "normativa", nombre: "Estatuto y Reglamento", Icono: BookOpenCheck, Componente: Normativa },
   { id: "historial", nombre: "Historial", Icono: Database, Componente: Historial },
   { id: "proyecto", nombre: "Proyecto", Icono: Network, Componente: Proyecto },
 ];
 
 export default function Inicio() {
-  const [activa, setActiva] = useState("entrenar");
+  const [activa, setActiva] = useState("normativa");
   const { Componente } = SECCIONES.find((s) => s.id === activa);
 
   return (
@@ -39,7 +39,7 @@ export default function Inicio() {
           <img src="/logo-deepasm64.png" alt="Logo de DeepAsm 64" className="cabecera__logo" />
           <div>
             <h1>DeepAsm 64</h1>
-            <p>Una neurona que aprende dentro de un registro XMM del procesador, programada en ensamblador x86-64.</p>
+            <p>Consulta del Estatuto Orgánico de la UAGRM y del Reglamento General y de Debates del ICU con un motor de búsqueda escrito en ensamblador x86-64 SIMD. Proyecto N.º 123.</p>
           </div>
         </div>
         <nav className="pestanas" aria-label="Secciones">
@@ -71,7 +71,7 @@ export default function Inicio() {
       <footer className="pie">
         <img src="/escudo-ficct.png" alt="" className="pie__escudo" aria-hidden="true" />
         <div>
-          <p>Feria Facultativa Ensamblador, FICCT – UAGRM. Santa Cruz de la Sierra, 2026.</p>
+          <p>Proyecto N.º 123 · Feria Facultativa Ensamblador, FICCT – UAGRM. Santa Cruz de la Sierra, 2026.</p>
           <p>Tutor: MSc. Ing. Valentín Guzmán Flores.</p>
           <p>Azurduy Zambrana Angel Moisés, Carballo Lopez Cristopher Naid, Guzmán Colque Ruth Esther, Magne Manzano Víctor Alejandro y Rosa Cruz José María.</p>
         </div>
