@@ -125,3 +125,12 @@ Windows: usa PowerShell para Node/Python y **WSL (Ubuntu)** para NASM, `make` y 
 - Revisar en los paneles de Supabase, Vercel y AWS que el despliegue esté al día. Si falta, corre `supabase/esquema.sql` (incluye `consultas_normativa`) y carga las variables de `.env.example`.
 - Ensayar la demo de la feria con Ollama abierto y el celular conectado a la web.
 - Cuando termines algo que se entrega, **actualiza también la copia en `ENTREGABLES/`**.
+
+## Cambios del 8/12/2026 (despliegue y presentación de feria)
+- **La aplicación principal es la consulta del Estatuto y del Reglamento.** En la web es la primera pestaña y la que abre por defecto; «Entrenar la neurona» y las demás son complementarias.
+- **Web en producción:** https://deepasm64.vercel.app (proyecto `deepasm64` en Vercel, carpeta raíz `web`, se publica solo con cada `git push` a `main`).
+- **El motor NASM corre dentro de las funciones de Vercel** (Linux x86-64): `web/bin/consulta` y `web/bin/deepasm64` son los binarios ELF64 estáticos (`make` en `motor/` + `strip`). `web/lib/motorNasm.js` los copia a `/tmp`, les da permiso de ejecución y los llama. Si cambias un `.asm`, recompila y copia los binarios a `web/bin/`.
+- Si algún día se configura el puente en AWS, basta con cargar `MOTOR_URL` y `MOTOR_TOKEN` en Vercel: las rutas `/api/*` lo usan primero.
+- `Entrenar` tiene además un respaldo en el navegador (mismo algoritmo con `Math.fround`).
+- **Presentación de feria:** `presentacion/DeepAsm64_Feria_Proyecto123.pptx` (18 diapositivas, logos UAGRM, FICCT e Instituto de Investigación FICCT; generador en `presentacion/fuente/feria_presentacion.js`). Para PowerPoint 2016: ids de forma únicos (`ids_unicos.py`) e imágenes de 700 px o menos, o pide reparar.
+- Subir cambios a GitHub: doble clic en `actualizar_github.bat` (deja el registro en `actualizar_github_log.txt`).
