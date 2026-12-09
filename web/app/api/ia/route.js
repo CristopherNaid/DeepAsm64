@@ -10,7 +10,7 @@ const SISTEMA =
   "Si los articulos no responden la pregunta, dilo con claridad y no inventes.";
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
-const PREFERIDOS = [process.env.GEMINI_MODEL, "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean);
+const PREFERIDOS = [process.env.GEMINI_MODEL, "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash"].filter(Boolean);
 let modelosVivos = null;
 
 // Pide a Google la lista de modelos que acepta esta clave y deja primero los "flash" (rapidos y gratis).
@@ -56,7 +56,7 @@ export async function POST(request) {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": clave },
         body: JSON.stringify(pedido),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(12000),
         cache: "no-store",
       });
       const j = await r.json().catch(() => ({}));
@@ -68,6 +68,8 @@ export async function POST(request) {
       }
       const texto = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
       if (!texto) return Response.json({ error: "vacio" }, { status: 502 });
+      // el modelo que respondio pasa al frente para la siguiente consulta
+      if (modelosVivos) modelosVivos = [modelo, ...modelosVivos.filter((m) => m !== modelo)];
       return Response.json({ texto, modelo });
     } catch (e) {
       ultimo = `${modelo}: ${e.name}`;
