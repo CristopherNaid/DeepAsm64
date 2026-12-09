@@ -41,3 +41,5 @@ CODIGO_FUENTE_TXT/9_herramientas/herramientas__carta__*
 /*.xls
 /*.pdf
 /*.docx
+# archivos temporales de Office
+~$*
