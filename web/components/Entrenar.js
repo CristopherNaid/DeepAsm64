@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Cpu, Pause, Play, SkipBack, StepBack, StepForward } from "lucide-react";
 import RegistroBits from "./RegistroBits";
 import Grafica from "./Grafica";
+import { guardarEntrenamiento } from "@/lib/sesion";
 import { formatear, conMiles, bitsDeFloat } from "@/lib/ieee754";
 
 const AZUL = "#1e5ac8";
@@ -77,6 +78,11 @@ export default function Entrenar() {
       }
       setIndice(0);
       setReproduciendo(true);
+      setDatos((d) => {
+        const u = d?.epocas?.[d.epocas.length - 1];
+        if (u) guardarEntrenamiento({ m, b, alfa, epocas, w_final: u.w, b_final: u.b, ciclos_total: d.ciclos_total ?? null }).catch(() => {});
+        return d;
+      });
       visor.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
       setError(err.message);

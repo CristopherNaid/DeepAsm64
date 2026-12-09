@@ -61,3 +61,36 @@ drop policy if exists "lectura publica consultas" on public.consultas_normativa;
 create policy "lectura publica consultas"
   on public.consultas_normativa for select to anon, authenticated using (true);
 create index if not exists idx_consultas_fecha on public.consultas_normativa (creado_en desc);
+
+-- =====================================================================
+-- Historial personal (cuentas con correo y contrasena via Supabase Auth)
+-- Cada usuario solo ve, agrega y borra sus propias filas.
+-- =====================================================================
+create table if not exists public.historial_consultas (
+  id            bigint generated always as identity primary key,
+  user_id       uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  creado_en     timestamptz not null default now(),
+  pregunta      text not null check (char_length(pregunta) <= 300),
+  respuesta_ia  text,
+  articulos     text[] not null default '{}',
+  ciclos        bigint
+);
+create table if not exists public.historial_entrenamientos (
+  id            bigint generated always as identity primary key,
+  user_id       uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  creado_en     timestamptz not null default now(),
+  m real, b real, alfa real, epocas integer,
+  w_final real, b_final real, ciclos_total bigint
+);
+alter table public.historial_consultas      enable row level security;
+alter table public.historial_entrenamientos enable row level security;
+
+drop policy if exists "propias consultas" on public.historial_consultas;
+create policy "propias consultas" on public.historial_consultas
+  for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "propios entrenamientos" on public.historial_entrenamientos;
+create policy "propios entrenamientos" on public.historial_entrenamientos
+  for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+create index if not exists idx_hist_consultas_usuario on public.historial_consultas (user_id, creado_en desc);
+create index if not exists idx_hist_entren_usuario    on public.historial_entrenamientos (user_id, creado_en desc);

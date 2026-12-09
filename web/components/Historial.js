@@ -3,9 +3,67 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { conMiles } from "@/lib/ieee754";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Trash2 } from "lucide-react";
+import Cuenta from "@/components/Cuenta";
+import { useSesion, leerHistorial, borrarHistorialLocal } from "@/lib/sesion";
+
+function MiHistorial() {
+  const { usuario } = useSesion();
+  const [datos, setDatos] = useState(null);
+  async function cargar() { setDatos(await leerHistorial()); }
+  useEffect(() => { cargar(); }, [usuario]);
+  const fecha = (f) => new Date(f).toLocaleString("es-BO", { dateStyle: "short", timeStyle: "short" });
+  return (
+    <section className="mi-historial" aria-labelledby="titulo-mi-historial">
+      <div className="historial__barra">
+        <h2 id="titulo-mi-historial">Mis consultas</h2>
+        <button type="button" onClick={cargar}><RefreshCw size={15} aria-hidden="true" /> Actualizar</button>
+      </div>
+      <Cuenta />
+      {datos && (
+        <>
+          <p className="mi-historial__origen">{datos.origen === "nube" ? "Guardado en tu cuenta: lo ves desde cualquier celular o computadora." : "Guardado solo en este dispositivo. Entra con tu cuenta para llevarlo a cualquier lado."}</p>
+          {datos.error && <p className="aviso aviso--error">No se pudo leer tu historial de la nube. Intenta de nuevo en un momento.</p>}
+          {datos.consultas.length === 0 ? (
+            <p className="vacio">Todavía no hiciste consultas. Ve a «Consulta» y pregunta algo del Estatuto o del Reglamento.</p>
+          ) : (
+            <ul className="lista-consultas">
+              {datos.consultas.map((c, k) => (
+                <li key={c.id || k}>
+                  <p className="lista-consultas__pregunta">{c.pregunta}</p>
+                  {c.respuesta_ia && <p className="lista-consultas__ia">{c.respuesta_ia}</p>}
+                  <p className="lista-consultas__meta">{fecha(c.creado_en)} · {(c.articulos || []).join(", ")}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {datos.origen === "local" && datos.consultas.length > 0 && (
+            <button type="button" className="boton-secundario" onClick={async () => { await borrarHistorialLocal(); cargar(); }}>
+              <Trash2 size={15} aria-hidden="true" /> Borrar historial de este dispositivo
+            </button>
+          )}
+          {datos.entrenamientos.length > 0 && (
+            <>
+              <h3>Mis entrenamientos</h3>
+              <div className="tabla-desliza"><table>
+                <thead><tr><th>Fecha</th><th>Función</th><th>α</th><th>Épocas</th><th>W</th><th>B</th></tr></thead>
+                <tbody>{datos.entrenamientos.map((f) => (
+                  <tr key={f.id}><td>{fecha(f.creado_en)}</td><td>Y = {f.m}·X + {f.b}</td><td>{f.alfa}</td><td>{f.epocas}</td><td>{Number(f.w_final).toFixed(4)}</td><td>{Number(f.b_final).toFixed(4)}</td></tr>
+                ))}</tbody>
+              </table></div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
 
 export default function Historial() {
+  return (<div className="historial-pagina"><MiHistorial /><HistorialGeneral /></div>);
+}
+
+function HistorialGeneral() {
   const [entrenamientos, setEntrenamientos] = useState([]);
   const [benchmarks, setBenchmarks] = useState([]);
   const [estado, setEstado] = useState("cargando");
@@ -33,9 +91,7 @@ export default function Historial() {
     cargar();
   }, []);
 
-  if (estado === "sin-configurar") {
-    return <p className="aviso">El historial aparecerá cuando se configuren NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY en Vercel.</p>;
-  }
+  if (estado === "sin-configurar") return null;
   if (estado === "error") {
     return <p className="aviso aviso--error">No se pudo leer Supabase. Revisa que las tablas existan y las políticas de lectura.</p>;
   }
@@ -45,7 +101,7 @@ export default function Historial() {
   return (
     <div className="historial">
       <div className="historial__barra">
-        <h2>Entrenamientos recientes</h2>
+        <h2>Entrenamientos de todos</h2>
         <button type="button" onClick={cargar}><RefreshCw size={15} aria-hidden="true" /> Actualizar</button>
       </div>
       {estado === "cargando" && <p className="vacio">Cargando…</p>}

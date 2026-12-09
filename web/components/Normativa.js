@@ -1,16 +1,19 @@
 "use client";
 
-// Aplicación de DeepAsm 64: consulta del Estatuto Orgánico de la UAGRM y del
+// Aplicación principal de DeepAsm 64: consulta del Estatuto Orgánico de la UAGRM y del
 // Reglamento General y de Debates del ICU.
-// 1) El motor NASM (en AWS) calcula el producto punto pregunta·artículo con SIMD.
-//    Si el servidor no responde, la misma búsqueda se hace aquí en el navegador.
-// 2) La respuesta la redacta una IA: Ollama si la computadora lo tiene; si no (por ejemplo
-//    en un telefono), Google Gemini desde el servidor (/api/ia). Siempre cita los articulos.
+// La respuesta llega en dos partes:
+//  1) Respuesta de la IA: Gemini en la nube (o Ollama si esta computadora lo tiene)
+//     redacta usando SOLO los artículos que encontró el motor, y los cita.
+//  2) Respuesta del motor entrenado: el motor NASM (SIMD: movaps, mulps, addps) compara la
+//     pregunta con los 474 pasajes del índice BM25 y devuelve los artículos con su puntaje.
+// La pregunta se puede dictar por voz y la respuesta de la IA se puede escuchar.
 import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { Activity, BookOpenCheck, Bot, Cpu, Search } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Activity, BookOpenCheck, Bot, Cpu, Mic, MicOff, Search, Square, Volume2 } from "lucide-react";
 import { vectorPregunta, buscar, reordenar, articuloDirecto } from "@/lib/vectorizar.mjs";
 import { conMiles } from "@/lib/ieee754";
+import { guardarConsulta } from "@/lib/sesion";
 
 const EJEMPLOS = [
   "¿Quiénes conforman el ICU?",
@@ -18,7 +21,7 @@ const EJEMPLOS = [
   "¿Cuál es el quórum para sesionar?",
   "Requisitos para ser Rector",
   "¿Cómo se elige la directiva del ICU?",
-  "Artículo 1 del Estatuto",
+  "¿La universidad es gratuita?",
 ];
 const OLLAMA = "http://localhost:11434";
 const SISTEMA =
@@ -27,40 +30,88 @@ const SISTEMA =
   "Si los artículos no responden la pregunta, dilo con claridad y no inventes.";
 
 const nombreDoc = (a) => (a.sigla === "EO" ? "Estatuto" : "Reglamento");
+const claveArt = (a) => `${a.sigla}-${a.num}`;
+
+// Separa la respuesta de la IA en texto y citas «(Reglamento, Art. 51)» para enlazarlas al artículo.
+function trozosConCitas(texto, articulos) {
+  const re = /\(([^()]*?(Estatuto|Reglamento)[^()]*?Art\.?\s*(\d+)[^()]*)\)/gi;
+  const partes = []; let ultimo = 0; let m;
+  while ((m = re.exec(texto))) {
+    if (m.index > ultimo) partes.push({ texto: texto.slice(ultimo, m.index) });
+    const sigla = /estatuto/i.test(m[2]) ? "EO" : "RD";
+    const art = articulos.find((a) => a.sigla === sigla && String(a.num) === m[3]);
+    partes.push({ cita: `${sigla === "EO" ? "Estatuto" : "Reglamento"}, Art. ${m[3]}`, destino: art ? claveArt(art) : null });
+    ultimo = m.index + m[0].length;
+  }
+  if (ultimo < texto.length) partes.push({ texto: texto.slice(ultimo) });
+  return partes;
+}
 
 export default function Normativa() {
   const [pregunta, setPregunta] = useState("");
   const [resultado, setResultado] = useState(null);
   const [respuesta, setRespuesta] = useState("");
+  const [estadoRespuesta, setEstadoRespuesta] = useState("espera"); // espera | redactando | lista | error
   const [estadoIA, setEstadoIA] = useState("buscando");
-  const [modelos, setModelos] = useState([]);
   const [modelo, setModelo] = useState("");
   const [cargando, setCargando] = useState(false);
   const [monitor, setMonitor] = useState(null);
-  const [sesion, setSesion] = useState({ consultas: 0, articulos: {}, ultimas: [] });
+  const [abierto, setAbierto] = useState(null);
+  const [escuchando, setEscuchando] = useState(false);
+  const [hablando, setHablando] = useState(false);
+  const [vozDisponible, setVozDisponible] = useState({ dictar: false, leer: false });
+  const [guardado, setGuardado] = useState("");
+  const reconocedor = useRef(null);
   const local = useRef(null);
+  const ultimaPregunta = useRef("");
 
   useEffect(() => {
+    setVozDisponible({
+      dictar: typeof window !== "undefined" && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition),
+      leer: typeof window !== "undefined" && "speechSynthesis" in window,
+    });
     fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(2500) })
       .then((r) => r.json())
       .then((j) => {
         const ms = (j.models || []).map((m) => m.name).filter((n) => !n.includes("embed"));
-        setModelos(ms); setModelo(ms.find((n) => n.startsWith("qwen2.5")) || ms[0] || ""); setEstadoIA(ms.length ? "ok" : "sin-modelo");
+        if (!ms.length) throw new Error("sin modelo");
+        setModelo(ms.find((n) => n.startsWith("qwen2.5")) || ms[0]); setEstadoIA("local");
       })
-      .catch(() => {
-        // Sin Ollama (telefono u otra PC): se usa la IA en la nube si el servidor tiene clave
-        fetch("/api/ia").then((r) => r.json()).then((j) => setEstadoIA(j.disponible ? "nube" : "no")).catch(() => setEstadoIA("no"));
-      });
-    actualizarMonitor();
+      .catch(() => fetch("/api/ia").then((r) => r.json()).then((j) => setEstadoIA(j.disponible ? "nube" : "no")).catch(() => setEstadoIA("no")));
+    return () => { try { window.speechSynthesis?.cancel(); } catch {} };
   }, []);
 
-  async function actualizarMonitor() {
-    try {
-      const r = await fetch("/api/monitor", { cache: "no-store" });
-      if (r.ok) setMonitor(await r.json());
-    } catch {}
+  // ---------- voz ----------
+  function dictar() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    if (escuchando) { reconocedor.current?.stop(); return; }
+    const r = new SR();
+    r.lang = "es-BO"; r.interimResults = true; r.maxAlternatives = 1;
+    let final = "";
+    r.onresult = (e) => {
+      let texto = "";
+      for (const res of e.results) texto += res[0].transcript;
+      final = texto; setPregunta(texto);
+    };
+    r.onend = () => { setEscuchando(false); if (final.trim().length >= 3) consultar(final); };
+    r.onerror = () => setEscuchando(false);
+    reconocedor.current = r; setEscuchando(true); r.start();
   }
 
+  function escuchar() {
+    const s = window.speechSynthesis;
+    if (hablando) { s.cancel(); setHablando(false); return; }
+    const limpio = respuesta.replace(/\(([^)]*)\)/g, ", $1,");
+    const u = new SpeechSynthesisUtterance(limpio);
+    u.lang = "es-ES";
+    const voz = s.getVoices().find((v) => v.lang?.startsWith("es"));
+    if (voz) u.voice = voz;
+    u.rate = 1; u.onend = () => setHablando(false); u.onerror = () => setHablando(false);
+    s.cancel(); s.speak(u); setHablando(true);
+  }
+
+  // ---------- motor ----------
   async function busquedaLocal(q) {
     if (!local.current) {
       const [m, b] = await Promise.all([fetch("/normas/modelo.json").then((r) => r.json()), fetch("/normas/indice.bin").then((r) => r.arrayBuffer())]);
@@ -72,17 +123,18 @@ export default function Normativa() {
     let top = reordenar(q, buscar(vectorPregunta(q, M), idx, n, M.D, 40), M, M.normas, 5);
     const d = articuloDirecto(q, M.normas);
     if (d !== null) top = [{ i: d, s: 99 }, ...top.filter((t) => t.i !== d)].slice(0, 5);
-    const ms = performance.now() - t0;
     return {
-      pregunta: q, ms: +ms.toFixed(2), enNavegador: true,
-      motor: { pasajes: n, dimensiones: M.D },
+      pregunta: q, ms: +(performance.now() - t0).toFixed(2), enNavegador: true,
+      motor: { pasajes: n, dimensiones: M.D, donde: "Navegador (respaldo)" },
       articulos: top.map((t) => { const a = M.normas[t.i]; return { ...a, documento: a.doc, puntaje: +t.s.toFixed(4) }; }),
     };
   }
 
   async function consultar(q = pregunta) {
-    q = q.trim(); if (q.length < 3) return;
-    setPregunta(q); setCargando(true); setRespuesta(""); setResultado(null);
+    q = q.trim(); if (q.length < 3 || cargando) return;
+    try { window.speechSynthesis?.cancel(); } catch {}
+    setHablando(false); setPregunta(q); setCargando(true); setRespuesta(""); setResultado(null); setGuardado("");
+    ultimaPregunta.current = q;
     let r;
     try {
       const res = await fetch("/api/consulta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pregunta: q }) });
@@ -91,20 +143,34 @@ export default function Normativa() {
     } catch {
       r = await busquedaLocal(q);
     }
-    setResultado(r); setCargando(false);
+    setResultado(r); setCargando(false); setAbierto(r.articulos[0] ? claveArt(r.articulos[0]) : null);
     if (r.monitor) setMonitor(r.monitor);
-    setSesion((s) => {
-      const art = { ...s.articulos };
-      for (const a of r.articulos.slice(0, 3)) { const k = `${nombreDoc(a)} ${a.num}`; art[k] = (art[k] || 0) + 1; }
-      return { consultas: s.consultas + 1, articulos: art, ultimas: [{ pregunta: q, primero: `${nombreDoc(r.articulos[0])} ${r.articulos[0].num}` }, ...s.ultimas].slice(0, 6) };
-    });
-    if (!r.enNavegador) actualizarMonitor();
-    setRespuesta("");
-    if (estadoIA === "ok") redactar(q, r.articulos);
-    else if (estadoIA === "nube") redactarNube(q, r.articulos);
+    let texto = "";
+    if (estadoIA === "local") texto = await redactarLocal(q, r.articulos);
+    else if (estadoIA === "nube") texto = await redactarNube(q, r.articulos);
+    if (ultimaPregunta.current !== q) return;
+    const donde = await guardarConsulta({ pregunta: q, respuesta_ia: texto, articulos: r.articulos.slice(0, 3).map((a) => `${nombreDoc(a)} ${a.num}`), ciclos: r.motor?.ciclos });
+    setGuardado(donde === "nube" ? "Guardado en tu historial" : "Guardado en este dispositivo");
   }
 
-  async function redactar(q, articulos) {
+  async function redactarNube(q, articulos) {
+    setEstadoRespuesta("redactando");
+    try {
+      const res = await fetch("/api/ia", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pregunta: q, articulos: articulos.slice(0, 4).map(({ documento, num, nombre, texto }) => ({ documento, num, nombre, texto })) }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error);
+      setRespuesta(j.texto); setEstadoRespuesta("lista"); return j.texto;
+    } catch (e) {
+      setRespuesta(e.message === "cupo" ? "La IA llegó a su límite gratuito por ahora. La respuesta del motor sigue disponible al lado." : "La IA no respondió esta vez. La respuesta del motor sigue disponible al lado.");
+      setEstadoRespuesta("error"); return "";
+    }
+  }
+
+  async function redactarLocal(q, articulos) {
+    setEstadoRespuesta("redactando");
     const contexto = articulos.slice(0, 4).map((a) => `[${a.documento}, Art. ${a.num}${a.nombre ? " (" + a.nombre + ")" : ""}]\n${a.texto.slice(0, 1400)}`).join("\n\n");
     try {
       const res = await fetch(`${OLLAMA}/api/chat`, {
@@ -117,113 +183,149 @@ export default function Normativa() {
         buf += dec.decode(value, { stream: true }); const ls = buf.split("\n"); buf = ls.pop();
         for (const l of ls) if (l.trim()) { txt += JSON.parse(l).message?.content || ""; setRespuesta(txt); }
       }
-    } catch { setRespuesta("No se pudo conectar con Ollama. Revisa la guía de instalación (docs/GUIA_IA_LOCAL.md)."); }
+      setEstadoRespuesta("lista"); return txt;
+    } catch { setRespuesta("No se pudo conectar con Ollama en esta computadora."); setEstadoRespuesta("error"); return ""; }
   }
 
-  async function redactarNube(q, articulos) {
-    try {
-      const res = await fetch("/api/ia", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pregunta: q, articulos: articulos.slice(0, 4).map(({ documento, num, nombre, texto }) => ({ documento, num, nombre, texto })) }),
-      });
-      const j = await res.json();
-      if (res.ok) setRespuesta(j.texto);
-      else setRespuesta(j.error === "cupo" ? "La IA en la nube llegó a su límite gratuito por ahora. Abajo tienes los artículos que encontró el motor." : "La IA no respondió esta vez. Abajo tienes los artículos que encontró el motor.");
-    } catch { setRespuesta("La IA no respondió esta vez. Abajo tienes los artículos que encontró el motor."); }
+  function irAlArticulo(destino) {
+    if (!destino) return;
+    setAbierto(destino);
+    document.getElementById(`art-${destino}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  const masConsultados = monitor?.mas_consultados?.length ? monitor.mas_consultados : Object.entries(sesion.articulos).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const maxBarra = Math.max(1, ...masConsultados.map((x) => x[1]));
+  const maxPuntaje = resultado ? Math.max(...resultado.articulos.filter((a) => a.puntaje < 99).map((a) => a.puntaje), 1) : 1;
+  const nombreIA = estadoIA === "local" ? `IA local (${modelo})` : "Google Gemini";
 
   return (
-    <div className="normativa">
-      <div className="normativa__col">
-        <section className="historial">
-          <h2><BookOpenCheck size={20} aria-hidden="true" /> Consulta del Estatuto y del Reglamento</h2>
-          <p className="nota">Aplicación principal de DeepAsm 64: el motor en ensamblador x86-64 compara tu pregunta con los 361 artículos del Estatuto Orgánico de la UAGRM (246) y del Reglamento General y de Debates del ICU (115) usando instrucciones SIMD (movaps, mulps, addps) y te muestra el artículo que responde.</p>
-          <details className="nota" style={{ marginTop: 8 }}>
-            <summary style={{ cursor: "pointer", fontWeight: 600 }}>¿Cómo se preparó (entrenó) el motor para responder?</summary>
-            <ol style={{ paddingLeft: 18, lineHeight: 1.6, marginTop: 6 }}>
-              <li><strong>Extracción:</strong> se leyeron los PDF oficiales y se separó cada artículo (246 del Estatuto y 115 del Reglamento).</li>
-              <li><strong>Pasajes:</strong> los artículos largos se partieron en 474 pasajes que se solapan, para no perder contexto.</li>
-              <li><strong>Vocabulario y pesos BM25:</strong> cada palabra (normalizada, sin tildes y con su raíz) es una de las 2 308 dimensiones; las palabras raras pesan más (IDF).</li>
-              <li><strong>Índice binario:</strong> cada pasaje se guardó como un vector de 2 308 reales de 32 bits (IEEE 754) en <code>indice.bin</code>.</li>
-              <li><strong>Consulta:</strong> la pregunta se convierte en otro vector y el motor NASM calcula 474 productos punto con SIMD (4 reales por instrucción) y ordena los mejores con <code>comiss</code>.</li>
-              <li><strong>Evaluación:</strong> con 14 preguntas de prueba, la respuesta correcta sale entre las 3 primeras en 12 casos.</li>
-            </ol>
-          </details>
-          <form onSubmit={(e) => { e.preventDefault(); consultar(); }} style={{ display: "flex", gap: 8, marginTop: 12 }}>
-            <input value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder="Escribe tu pregunta…" maxLength={300}
-              style={{ flex: 1, padding: "10px 12px", borderRadius: 10, border: "1px solid #cfd8e3", fontSize: 16 }} />
-            <button className="boton-principal" type="submit" disabled={cargando}><Search size={16} aria-hidden="true" /> {cargando ? "Buscando…" : "Consultar"}</button>
-          </form>
-          <div className="atajos" style={{ marginTop: 10 }}>
-            {EJEMPLOS.map((e) => <button key={e} type="button" className="atajo" onClick={() => consultar(e)}>{e}</button>)}
-          </div>
-        </section>
+    <div className="consulta">
+      {/* ---------- pregunta ---------- */}
+      <section className="consulta__pregunta" aria-labelledby="titulo-consulta">
+        <h2 id="titulo-consulta" className="consulta__titulo">Pregúntale al Estatuto y al Reglamento del ICU</h2>
+        <p className="consulta__bajada">Escribe o dicta tu pregunta. Te respondemos con el artículo exacto de la normativa de la UAGRM.</p>
+        <form className="barra-pregunta" onSubmit={(e) => { e.preventDefault(); consultar(); }}>
+          <Search className="barra-pregunta__lupa" size={20} aria-hidden="true" />
+          <input value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder={escuchando ? "Te escucho…" : "Ej.: ¿cuál es el quórum del ICU?"}
+            maxLength={300} aria-label="Tu pregunta" enterKeyHint="search" />
+          {vozDisponible.dictar && (
+            <button type="button" className={`barra-pregunta__voz${escuchando ? " barra-pregunta__voz--activa" : ""}`} onClick={dictar}
+              aria-label={escuchando ? "Detener dictado" : "Dictar la pregunta"} aria-pressed={escuchando}>
+              {escuchando ? <MicOff size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
+            </button>
+          )}
+          <button type="submit" className="barra-pregunta__enviar" disabled={cargando}>{cargando ? "Buscando…" : "Consultar"}</button>
+        </form>
+        <div className="sugerencias" aria-label="Preguntas de ejemplo">
+          {EJEMPLOS.map((e) => <button key={e} type="button" className="sugerencia" onClick={() => consultar(e)}>{e}</button>)}
+        </div>
+      </section>
 
+      {/* ---------- respuestas ---------- */}
+      {!resultado && !cargando && (
+        <section className="consulta__vacia">
+          <BookOpenCheck size={28} aria-hidden="true" />
+          <p>Las respuestas aparecen aquí en dos partes: lo que redacta la IA y la evidencia que encontró el motor en ensamblador.</p>
+        </section>
+      )}
+      {cargando && <p className="consulta__cargando" role="status">El motor NASM está comparando tu pregunta con los 474 pasajes…</p>}
+
+      <AnimatePresence>
         {resultado && (
-          <motion.section className="historial" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-            <h2><Bot size={20} aria-hidden="true" /> Respuesta</h2>
-            {estadoIA === "ok" || estadoIA === "nube" ? (
-              <>
-                <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.55 }}>{respuesta || (estadoIA === "ok" ? "Redactando con el modelo local…" : "Redactando con la IA (Gemini)…")}</p>
-                <p className="nota" style={{ marginTop: 4 }}>{estadoIA === "ok" ? "Redactado por IA local (Ollama)" : "Redactado por IA en la nube (Google Gemini)"} a partir de los artículos que encontró el motor NASM. Verifica siempre el artículo original.</p>
-              </>
-            ) : (
-              <p className="nota">Para una respuesta redactada instala Ollama en esta computadora (ver guía). Abajo tienes los artículos que encontró el motor.</p>
-            )}
-            {resultado.articulos.map((a, k) => (
-              <motion.details key={`${a.sigla}${a.num}`} open={k === 0} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: k * 0.07 }}
-                style={{ border: "1px solid #d5dbe5", borderRadius: 10, padding: "10px 12px", marginTop: 10 }}>
-                <summary style={{ cursor: "pointer", fontWeight: 600 }}>
-                  {a.documento} — Art. {a.num}{a.nombre ? ` (${a.nombre})` : ""} <span className="nota">· puntaje {a.puntaje >= 99 ? "directo" : a.puntaje.toFixed(2)}</span>
-                </summary>
-                <p className="nota" style={{ margin: "6px 0" }}>{[a.capitulo, a.seccion].filter(Boolean).join(" · ")}</p>
-                <p style={{ lineHeight: 1.55 }}>{a.texto}</p>
-              </motion.details>
-            ))}
-          </motion.section>
+          <motion.div className="carriles" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            {/* carril 1: IA */}
+            <section className="carril carril--ia" aria-labelledby="titulo-ia">
+              <header className="carril__cabecera">
+                <span className="carril__icono" aria-hidden="true"><Bot size={18} /></span>
+                <div>
+                  <h3 id="titulo-ia">Respuesta de la IA</h3>
+                  <p className="carril__fuente">{estadoIA === "no" ? "IA no disponible en este servidor" : `Redactada por ${nombreIA} solo con los artículos que encontró el motor`}</p>
+                </div>
+                {vozDisponible.leer && estadoRespuesta === "lista" && (
+                  <button type="button" className="boton-escuchar" onClick={escuchar} aria-pressed={hablando}>
+                    {hablando ? <><Square size={14} aria-hidden="true" /> Detener</> : <><Volume2 size={16} aria-hidden="true" /> Escuchar</>}
+                  </button>
+                )}
+              </header>
+              {estadoIA === "no" ? (
+                <p className="carril__texto carril__texto--suave">Lee la respuesta del motor entrenado: allí está el artículo que responde tu pregunta.</p>
+              ) : estadoRespuesta === "redactando" && !respuesta ? (
+                <div className="redactando" role="status"><span /><span /><span /> Redactando la respuesta…</div>
+              ) : (
+                <p className={`carril__texto${estadoRespuesta === "error" ? " carril__texto--suave" : ""}`}>
+                  {trozosConCitas(respuesta, resultado.articulos).map((p, k) => p.cita
+                    ? <button key={k} type="button" className="cita" onClick={() => irAlArticulo(p.destino)} disabled={!p.destino}>{p.cita}</button>
+                    : <span key={k}>{p.texto}</span>)}
+                </p>
+              )}
+              <p className="carril__aviso">La IA puede equivocarse: confirma siempre en el artículo original.{guardado && <> · {guardado}</>}</p>
+            </section>
+
+            {/* carril 2: motor entrenado */}
+            <section className="carril carril--motor" aria-labelledby="titulo-motor">
+              <header className="carril__cabecera">
+                <span className="carril__icono carril__icono--motor" aria-hidden="true"><Cpu size={18} /></span>
+                <div>
+                  <h3 id="titulo-motor">Respuesta del motor entrenado</h3>
+                  <p className="carril__fuente">{resultado.enNavegador ? "Calculada en tu navegador (respaldo)" : "Motor NASM x86-64 con SIMD, en la nube"}</p>
+                </div>
+              </header>
+              <dl className="medidores">
+                <div><dt>Pasajes comparados</dt><dd>{conMiles(resultado.motor.pasajes)}</dd></div>
+                <div><dt>Dimensiones</dt><dd>{conMiles(resultado.motor.dimensiones)}</dd></div>
+                <div><dt>{resultado.motor.ciclos ? "Ciclos de reloj" : "Tiempo"}</dt><dd>{resultado.motor.ciclos ? conMiles(resultado.motor.ciclos) : `${resultado.ms} ms`}</dd></div>
+              </dl>
+              <ol className="ranking">
+                {resultado.articulos.map((a, k) => {
+                  const id = claveArt(a); const directo = a.puntaje >= 99;
+                  return (
+                    <li key={id} id={`art-${id}`} className={`ranking__item${abierto === id ? " ranking__item--abierto" : ""}`}>
+                      <button type="button" className="ranking__boton" onClick={() => setAbierto(abierto === id ? null : id)} aria-expanded={abierto === id}>
+                        <span className="ranking__puesto">{k + 1}</span>
+                        <span className="ranking__nombre">
+                          <strong>{nombreDoc(a)}, Art. {a.num}</strong>{a.nombre ? ` · ${a.nombre}` : ""}
+                          <span className="ranking__barra" aria-hidden="true"><span style={{ width: directo ? "100%" : `${Math.max(6, (100 * a.puntaje) / maxPuntaje)}%` }} /></span>
+                        </span>
+                        <span className="ranking__puntaje">{directo ? "directo" : a.puntaje.toFixed(2)}</span>
+                      </button>
+                      {abierto === id && (
+                        <motion.div className="articulo" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}>
+                          <p className="articulo__ubicacion">{a.documento}{a.capitulo ? ` · ${a.capitulo}` : ""}{a.seccion ? ` · ${a.seccion}` : ""}</p>
+                          <p className="articulo__texto">{a.texto}</p>
+                        </motion.div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              <p className="carril__aviso">Puntaje BM25: producto punto entre tu pregunta y cada pasaje, calculado de 4 en 4 con mulps y addps.</p>
+            </section>
+          </motion.div>
         )}
-      </div>
+      </AnimatePresence>
 
-      <div className="normativa__col">
-        <section className="historial">
-          <h2><Cpu size={20} aria-hidden="true" /> Motor de búsqueda</h2>
-          <div className="cifras">
-            <div className="dato"><span className="visor__etiqueta">Pasajes comparados</span><span className="cifra">{resultado ? conMiles(resultado.motor.pasajes) : "474"}</span></div>
-            <div className="dato"><span className="visor__etiqueta">Dimensiones por vector</span><span className="cifra">{resultado ? conMiles(resultado.motor.dimensiones) : "≈2 300"}</span></div>
-            <div className="dato"><span className="visor__etiqueta">{resultado?.motor?.ciclos ? "Ciclos RDTSC (NASM)" : "Tiempo"}</span><span className="cifra">{resultado ? (resultado.motor.ciclos ? conMiles(resultado.motor.ciclos) : `${resultado.ms} ms`) : "—"}</span></div>
-            <div className="dato"><span className="visor__etiqueta">Dónde se calculó</span><span className="cifra">{resultado ? (resultado.enNavegador ? "Navegador" : "Motor NASM") : "—"}</span></div>
-          </div>
-          <p className="nota" style={{ marginTop: 8 }}>
-            IA: {estadoIA === "ok" ? `local, conectada (${modelo})` : estadoIA === "nube" ? "Google Gemini (en la nube)" : estadoIA === "buscando" ? "buscando…" : "no disponible — la búsqueda funciona igual"}
-            {modelos.length > 1 && (
-              <select value={modelo} onChange={(e) => setModelo(e.target.value)} style={{ marginLeft: 8 }}>{modelos.map((m) => <option key={m}>{m}</option>)}</select>
-            )}
-          </p>
-        </section>
-
-        <section className="historial">
-          <h2><Activity size={20} aria-hidden="true" /> Monitor de consultas</h2>
-          <div className="cifras">
-            <div className="dato"><span className="visor__etiqueta">Consultas {monitor ? "(servidor)" : "(esta sesión)"}</span><span className="cifra">{monitor ? monitor.consultas : sesion.consultas}</span></div>
-            {monitor && <div className="dato"><span className="visor__etiqueta">Ciclos promedio</span><span className="cifra">{conMiles(monitor.ciclos_promedio)}</span></div>}
-          </div>
-          <p className="nota" style={{ margin: "10px 0 4px" }}>Artículos más consultados</p>
-          {masConsultados.length === 0 && <p className="vacio">Aún no hay consultas.</p>}
-          {masConsultados.map(([k, v]) => (
-            <div key={k} style={{ display: "grid", gridTemplateColumns: "130px 1fr 30px", gap: 8, alignItems: "center", margin: "4px 0" }}>
-              <span style={{ fontSize: 14 }}>{k.replace(/^EO /, "Estatuto ").replace(/^RD /, "Reglamento ")}</span>
-              <div style={{ background: "#eaf0f8", borderRadius: 6, height: 12 }}><motion.div initial={{ width: 0 }} animate={{ width: `${(100 * v) / maxBarra}%` }} style={{ background: "#0b2e5c", height: 12, borderRadius: 6 }} /></div>
-              <strong style={{ fontSize: 14 }}>{v}</strong>
-            </div>
-          ))}
-          <p className="nota" style={{ margin: "12px 0 4px" }}>Últimas preguntas</p>
-          <ul style={{ paddingLeft: 18, lineHeight: 1.6 }}>
-            {(monitor?.ultimas || sesion.ultimas).slice(0, 6).map((u, k) => <li key={k}>{u.pregunta} <span className="nota">→ {u.primero}</span></li>)}
-          </ul>
-        </section>
+      {/* ---------- cómo funciona + monitor ---------- */}
+      <div className="consulta__pie">
+        <details className="explicacion">
+          <summary>¿Cómo se entrenó el motor para responder?</summary>
+          <ol>
+            <li><strong>Extracción:</strong> se leyeron los PDF oficiales y se separó cada artículo: 246 del Estatuto y 115 del Reglamento.</li>
+            <li><strong>Pasajes:</strong> los artículos largos se partieron en 474 pasajes que se solapan, para no perder contexto.</li>
+            <li><strong>Vocabulario BM25:</strong> cada palabra normalizada es una de las 2 308 dimensiones; las palabras raras pesan más.</li>
+            <li><strong>Índice IEEE 754:</strong> cada pasaje se guardó como un vector de 2 308 reales de 32 bits en <code>indice.bin</code>.</li>
+            <li><strong>Consulta:</strong> la pregunta se vuelve otro vector y el motor NASM calcula 474 productos punto con SIMD.</li>
+            <li><strong>Evaluación:</strong> con 14 preguntas de prueba, la respuesta correcta sale entre las 3 primeras en 12.</li>
+          </ol>
+        </details>
+        {monitor && (
+          <section className="monitor" aria-labelledby="titulo-monitor">
+            <h3 id="titulo-monitor"><Activity size={16} aria-hidden="true" /> Lo más consultado hoy</h3>
+            <p className="monitor__resumen">{conMiles(monitor.consultas)} consultas · {conMiles(monitor.ciclos_promedio)} ciclos de reloj en promedio</p>
+            <ul>
+              {monitor.mas_consultados.slice(0, 5).map(([k, v]) => (
+                <li key={k}><span>{k.replace(/^EO /, "Estatuto, Art. ").replace(/^RD /, "Reglamento, Art. ")}</span><span>{v}</span></li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </div>
   );
