@@ -137,3 +137,11 @@ Windows: usa PowerShell para Node/Python y **WSL (Ubuntu)** para NASM, `make` y 
 - **Presentación de feria (versión del 8/12):** 20 diapositivas. Las ecuaciones están escritas en LaTeX (`presentacion/fuente/gen_ecuaciones.py`, con pdflatex) y van como imágenes PNG transparentes. Las imágenes libres y sus créditos están en `presentacion/imagenes_web/`.
 - La presentación oficial de 39 diapositivas ya abre sin «Reparar»: el problema eran ids de forma repetidos (se corrigió con `ids_unicos.py` y se rehicieron las animaciones).
 - **Despliegue sin costo:** no se usa AWS ni Google Cloud (piden tarjeta). Todo corre en Vercel (plan gratuito).
+
+## Cambios del 9/12/2026 (consulta en dos partes, voz e historial con cuenta)
+- **Consulta rediseñada** (`web/components/Normativa.js`): la respuesta llega en dos carriles, «Respuesta de la IA» (Gemini vía `/api/ia`, u Ollama si está en la PC) y «Respuesta del motor entrenado» (ranking BM25 del motor NASM, con puntaje, texto oficial en IBM Plex Serif y ciclos RDTSC). Las citas «(Reglamento, Art. 51)» de la IA son botones que abren ese artículo.
+- **Voz:** micrófono para dictar (Web Speech API, `es-BO`; en Brave no funciona, en Chrome sí) y botón «Escuchar» (speechSynthesis).
+- **Historial con cuenta:** proyecto Supabase `deepasm64` (ref `fyrysqezsbvgsksythva`, org «FICCT Simulador»). Correo y contraseña con Supabase Auth, sin confirmación por correo. Tablas `historial_consultas` e `historial_entrenamientos` con RLS (cada usuario solo ve lo suyo); ya están creadas con `supabase/esquema.sql`. Sin cuenta, el historial queda en el navegador (localStorage).
+- La URL y la clave **publicable** de Supabase van por defecto en `web/lib/supabase.js` (son públicas por diseño). La clave secreta y la contraseña de la base nunca van al repositorio.
+- Google como acceso: el botón aparece solo si `NEXT_PUBLIC_LOGIN_GOOGLE=1` y el proveedor Google está activado en Supabase.
+- **Presentación de feria:** 22 diapositivas. Nuevas: «Una pregunta, dos respuestas» (16) y «Voz e historial con cuenta» (17); Arquitectura con Gemini y Supabase. Secciones para `animar.py`: `2,4,7,10,20,21`.

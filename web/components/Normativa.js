@@ -61,6 +61,7 @@ export default function Normativa() {
   const [hablando, setHablando] = useState(false);
   const [vozDisponible, setVozDisponible] = useState({ dictar: false, leer: false });
   const [guardado, setGuardado] = useState("");
+  const [avisoVoz, setAvisoVoz] = useState("");
   const reconocedor = useRef(null);
   const local = useRef(null);
   const ultimaPregunta = useRef("");
@@ -95,8 +96,14 @@ export default function Normativa() {
       final = texto; setPregunta(texto);
     };
     r.onend = () => { setEscuchando(false); if (final.trim().length >= 3) consultar(final); };
-    r.onerror = () => setEscuchando(false);
-    reconocedor.current = r; setEscuchando(true); r.start();
+    r.onerror = (e) => {
+      setEscuchando(false);
+      if (e.error === "not-allowed") setAvisoVoz("Permite el micrófono para dictar la pregunta.");
+      else if (e.error !== "no-speech" && e.error !== "aborted") setAvisoVoz("Este navegador no permite dictar. Prueba con Chrome o escribe la pregunta.");
+    };
+    setAvisoVoz("");
+    reconocedor.current = r; setEscuchando(true);
+    try { r.start(); } catch { setEscuchando(false); }
   }
 
   function escuchar() {
@@ -214,6 +221,7 @@ export default function Normativa() {
           )}
           <button type="submit" className="barra-pregunta__enviar" disabled={cargando}>{cargando ? "Buscando…" : "Consultar"}</button>
         </form>
+        {avisoVoz && <p className="aviso-voz" role="status">{avisoVoz}</p>}
         <div className="sugerencias" aria-label="Preguntas de ejemplo">
           {EJEMPLOS.map((e) => <button key={e} type="button" className="sugerencia" onClick={() => consultar(e)}>{e}</button>)}
         </div>

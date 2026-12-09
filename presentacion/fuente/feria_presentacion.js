@@ -1,4 +1,4 @@
-// DeepAsm 64 - Proyecto N. 123 - Presentacion para la Feria (16 diapositivas)
+// DeepAsm 64 - Proyecto N. 123 - Presentacion para la Feria (22 diapositivas)
 // Genera DeepAsm64_Feria_Proyecto123.pptx. Las animaciones se agregan despues con animar.py
 // (nombre de objeto a<N>_<efecto>_<id>).
 const pptxgen = require("pptxgenjs");
@@ -79,6 +79,8 @@ function entrenar(epocas) {
     play: await icono(fa.FaPlayCircle, "FFFFFF"), server: await icono(fa.FaServer, "FFFFFF"),
     pdf: await icono(fa.FaFilePdf, "FFFFFF"), cortar: await icono(fa.FaCut, "FFFFFF"), memoria: await icono(fa.FaMemory, "FFFFFF"),
     check: await icono(fa.FaCheck, "FFFFFF"), web: await icono(fa.FaGlobe, "FFFFFF"),
+    mic: await icono(fa.FaMicrophone, "FFFFFF"), parlante: await icono(fa.FaVolumeUp, "FFFFFF"),
+    usuario: await icono(fa.FaUserLock, "FFFFFF"), nube: await icono(fa.FaCloud, "FFFFFF"), db: await icono(fa.FaDatabase, "FFFFFF"),
   };
   // ecuaciones escritas en LaTeX (pdflatex + amsmath) y exportadas a PNG transparente de 600 ppp
   const EQR = {"eq_w": 5.6947, "eq_bm25": 4.7221, "eq_mse": 3.1065, "eq_punto": 2.1486, "eq_b": 4.6641, "eq_tiempo": 3.9265, "eq_ieee": 5.8113, "eq_forward": 4.1974, "eq_idf": 4.6579, "eq_meta": 4.4427, "eq_25": 6.7107, "eq_error": 3.1447};
@@ -334,9 +336,9 @@ function entrenar(epocas) {
   });
   s.addText([
     { text: "Pregunta en lenguaje natural  →  artículo exacto", options: { bold: true, color: NAVY, fontSize: 18, breakLine: true } },
-    { text: "La web muestra el artículo, su capítulo y sección, los ciclos de reloj del motor y las preguntas más frecuentes. Con Ollama, una IA local redacta la respuesta citando el artículo.", options: { color: INK } },
+    { text: "Se escribe o se dicta la pregunta. La web responde en dos partes: la IA (Google Gemini) redacta citando el artículo y el motor NASM muestra los artículos con su puntaje y sus ciclos de reloj.", options: { color: INK } },
   ], { objectName: "a4_zoom_app", isTextBox: true, x: 4.1, y: 3.2, w: 5.4, h: 1.6, fontSize: 13, margin: 0, valign: "top", paraSpaceAfter: 6 });
-  s.addNotes("Esta es la aplicación principal. Une el Estatuto Orgánico, con 246 artículos, y el Reglamento General y de Debates del ICU, con 115. El usuario escribe una pregunta normal y la aplicación devuelve el artículo exacto, con su capítulo y sección. Si la computadora tiene Ollama, una IA local redacta la respuesta citando el artículo.");
+  s.addNotes("Esta es la aplicación principal. Une el Estatuto Orgánico, con 246 artículos, y el Reglamento General y de Debates del ICU, con 115. El usuario escribe una pregunta normal y la aplicación devuelve el artículo exacto, con su capítulo y sección. La pregunta se puede escribir o dictar. La respuesta llega en dos partes: lo que redacta la IA en la nube, Google Gemini, y la evidencia que encontró el motor en ensamblador.");
 
   // ================= 11. CÓMO SE ENTRENÓ =================
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Aplicación" });
@@ -438,24 +440,68 @@ function entrenar(epocas) {
     { objectName: "a4_zoom_res", isTextBox: true, x: 3.75, y: 4.72, w: 5.75, h: 0.35, fontSize: 13, margin: 0, align: "center" });
   s.addNotes("Segunda pregunta: ¿cuánto tiempo tiene un consejero para hacer uso de la palabra? El motor encuentra el artículo 51 del Reglamento General y de Debates, Uso de la Palabra: cinco minutos por intervención, diez en la etapa en grande. La consulta tomó alrededor de 1,17 millones de ciclos de reloj en el motor NASM en la nube.");
 
+  // ================= UNA PREGUNTA, DOS RESPUESTAS =================
+  s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Aplicación" });
+  s.addText("Una pregunta, dos respuestas", { placeholder: "title" });
+  s.addShape(pres.shapes.RECTANGLE, { objectName: "a1_fade_capm", x: 0.45, y: 1.15, w: 6.0, h: 6.0 * 804 / 1400 + 0.1, fill: { color: TINT }, line: { color: "D5DCE8", width: 0.75 }, shadow: sombra() });
+  s.addImage({ objectName: "a1_fade_cap", path: IMG("web2_carriles.jpg"), x: 0.5, y: 1.2, w: 5.9, h: 5.9 * 804 / 1400, altText: "Captura de la web: respuesta de la IA y respuesta del motor entrenado" });
+  s.addText("Pregunta real: «¿Cuánto tiempo tiene un consejero para hacer uso de la palabra?»", { isTextBox: true, x: 0.5, y: 4.75, w: 5.9, h: 0.35, fontSize: 10, italic: true, color: MUTED, margin: 0 });
+  const dos = [
+    [ic.robot, RED, "Respuesta de la IA", "Gemini redacta en 6 líneas usando solo los artículos del motor. Cada cita es un botón que abre el artículo."],
+    [ic.chip, GOLD, "Motor entrenado (NASM)", "474 productos punto con SIMD: ranking BM25 con puntaje, texto oficial y ciclos RDTSC."],
+    [ic.mic, NAVY, "Con voz", "Se dicta la pregunta con el micrófono y se escucha la respuesta de la IA."],
+  ];
+  dos.forEach(([d, c, t, txt], i) => {
+    const y = 1.2 + i * 1.3;
+    tarjeta(s, `a${2 + i}_float_dr${i}`, 6.65, y, 2.85, 1.15);
+    circulo(s, `a${2 + i}_float_dr${i}i`, 6.75, y + 0.1, 0.45, c, d);
+    s.addText(t, { objectName: `a${2 + i}_float_dr${i}t`, isTextBox: true, x: 7.3, y: y + 0.08, w: 2.1, h: 0.45, fontSize: 12.5, bold: true, color: INK, margin: 0, valign: "middle" });
+    s.addText(txt, { objectName: `a${2 + i}_float_dr${i}x`, isTextBox: true, x: 6.78, y: y + 0.55, w: 2.62, h: 0.56, fontSize: 9.5, color: MUTED, margin: 0, valign: "top" });
+  });
+  s.addNotes("Esta es la consulta en vivo. A la izquierda, la respuesta de la IA: Google Gemini redacta en pocas líneas usando solo los artículos que encontró el motor, y cada cita es un botón que abre ese artículo. A la derecha, la respuesta del motor entrenado: el binario en ensamblador hizo 474 productos punto con SIMD y muestra el ranking, el puntaje BM25, el texto oficial y los ciclos de reloj. Así se ve qué dijo la IA y en qué se basó. La pregunta se puede dictar y la respuesta se puede escuchar.");
+
+  // ================= VOZ E HISTORIAL =================
+  s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Aplicación" });
+  s.addText("Voz e historial con cuenta", { placeholder: "title" });
+  [["web2_movil_consulta.jpg", "Consulta por voz"], ["web2_movil_historial.jpg", "Mi historial"]].forEach(([f, t], i) => {
+    const x = 0.65 + i * 2.25, w = 1.75, h = 3.55;
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: `a${i + 1}_float_vh${i}m`, x: x - 0.09, y: 1.12, w: w + 0.18, h: h + 0.18, rectRadius: 0.18, fill: { color: "1B2430" }, line: { type: "none" }, shadow: sombra() });
+    s.addImage({ objectName: `a${i + 1}_float_vh${i}`, path: IMG(f), x, y: 1.21, w, h, sizing: { type: "crop", x: 0, y: 0, w, h: w * 1298 / 600 > h ? h : w * 1298 / 600 } });
+    s.addText(t, { objectName: `a${i + 1}_float_vh${i}t`, isTextBox: true, x: x - 0.2, y: 4.92, w: w + 0.4, h: 0.3, fontSize: 12, bold: true, color: NAVY, align: "center", margin: 0 });
+  });
+  const vh = [
+    [ic.mic, RED, "Dictar", "Reconocimiento de voz del navegador en español; al terminar de hablar, consulta sola."],
+    [ic.parlante, NAVY, "Escuchar", "La respuesta de la IA se lee en voz alta, con las citas."],
+    [ic.usuario, GREEN, "Cuenta con correo y contraseña", "Supabase Auth guarda cada consulta y entrenamiento; con RLS cada usuario solo ve lo suyo."],
+  ];
+  vh.forEach(([d, c, t, txt], i) => {
+    const y = 1.2 + i * 1.3;
+    tarjeta(s, `a${3 + i}_float_vx${i}`, 5.2, y, 4.3, 1.12);
+    circulo(s, `a${3 + i}_float_vx${i}i`, 5.35, y + 0.26, 0.6, c, d);
+    s.addText([{ text: t, options: { bold: true, color: INK, breakLine: true } }, { text: txt, options: { color: MUTED, fontSize: 11 } }],
+      { objectName: `a${3 + i}_float_vx${i}t`, isTextBox: true, x: 6.1, y: y + 0.06, w: 3.3, h: 1.0, fontSize: 13, margin: 0, valign: "middle" });
+  });
+  s.addNotes("Desde el celular se toca el micrófono y se dicta la pregunta; al terminar de hablar, la web consulta sola. Con el botón Escuchar, la respuesta de la IA se lee en voz alta. Y si el usuario crea su cuenta con correo y contraseña, cada consulta y cada entrenamiento quedan en su historial en Supabase. Las reglas de seguridad a nivel de filas hacen que cada usuario vea solo lo suyo. Sin cuenta, el historial queda en el mismo celular.");
+
   // ================= 14. ARQUITECTURA =================
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Aplicación" });
   s.addText("Arquitectura en la nube", { placeholder: "title" });
   s.addImage({ objectName: "a1_fade_dc", path: IMG("da64_datacenter.jpg"), x: 0.5, y: 1.2, w: 2.5, h: 3.9, sizing: { type: "cover", w: 2.5, h: 3.9 } });
   const cajas = [
-    [ic.movil, "2F6DB5", "Celular o computadora", "El usuario escribe la pregunta."],
-    [ic.web, NAVY, "Web Next.js en Vercel", "Interfaz, gráficas y vectorización BM25 de la pregunta."],
-    [ic.chip, RED, "Motor NASM en la nube", "Binarios ELF64 (consulta y deepasm64) en Linux x86-64; mide ciclos con RDTSC."],
-    [ic.robot, GOLD, "IA local (opcional)", "Ollama redacta la respuesta y cita el artículo, sin internet."],
+    [ic.movil, "2F6DB5", "Celular o computadora", "Se escribe o se dicta la pregunta."],
+    [ic.web, NAVY, "Web Next.js en Vercel", "Interfaz, voz y vectorización BM25 de la pregunta."],
+    [ic.chip, RED, "Motor NASM en la nube", "Binarios ELF64 (consulta y deepasm64); mide ciclos con RDTSC."],
+    [ic.robot, GOLD, "IA Google Gemini", "Redacta la respuesta solo con los artículos del motor y los cita."],
+    [ic.db, GREEN, "Supabase", "Cuentas con correo y contraseña e historial protegido con RLS."],
   ];
   cajas.forEach(([d, c, t, txt], i) => {
-    const y = 1.2 + i * 0.98;
-    tarjeta(s, `a${2 + i}_float_ar${i}`, 3.3, y, 6.2, 0.82);
-    circulo(s, `a${2 + i}_float_ar${i}i`, 3.45, y + 0.11, 0.6, c, d);
-    s.addText([{ text: t, options: { bold: true, color: INK, breakLine: true } }, { text: txt, options: { color: MUTED, fontSize: 11 } }],
-      { objectName: `a${2 + i}_float_ar${i}t`, isTextBox: true, x: 4.2, y: y + 0.04, w: 5.2, h: 0.74, fontSize: 13, margin: 0, valign: "middle" });
+    const y = 1.15 + i * 0.79;
+    tarjeta(s, `a${2 + i}_float_ar${i}`, 3.3, y, 6.2, 0.68);
+    circulo(s, `a${2 + i}_float_ar${i}i`, 3.43, y + 0.09, 0.5, c, d);
+    s.addText([{ text: t, options: { bold: true, color: INK, breakLine: true } }, { text: txt, options: { color: MUTED, fontSize: 10.5 } }],
+      { objectName: `a${2 + i}_float_ar${i}t`, isTextBox: true, x: 4.08, y: y + 0.03, w: 5.32, h: 0.62, fontSize: 12.5, margin: 0, valign: "middle" });
   });
-  s.addNotes("La arquitectura es simple. Desde el celular se abre la web hecha en Next.js y publicada en Vercel. La web vectoriza la pregunta y llama al motor NASM, que se ejecuta en la nube como binario ELF de Linux x86-64 y mide sus ciclos con RDTSC. De forma opcional, una IA local con Ollama redacta la respuesta citando el artículo. El código está en GitHub y cada cambio se publica solo.");
+  s.addNotes("La arquitectura es simple. Desde el celular se abre la web hecha en Next.js y publicada en Vercel. La web vectoriza la pregunta y llama al motor NASM, que se ejecuta en la nube como binario ELF de Linux x86-64 y mide sus ciclos con RDTSC. Con esos artículos, Google Gemini redacta la respuesta y los cita. Supabase guarda las cuentas y el historial de cada usuario. El código está en GitHub y cada cambio se publica solo.");
 
   // ================= 11. WEB EN EL CELULAR =================
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Aplicación" });
@@ -494,14 +540,14 @@ function entrenar(epocas) {
     "La aplicación responde sobre el Estatuto y el Reglamento del ICU con el artículo exacto.",
     "El motor en ensamblador con mulps y addps compara 474 pasajes en ~1 M de ciclos.",
     "La preparación BM25 + índice IEEE 754 logra la respuesta en el top 3 en 12 de 14 pruebas.",
-    "La web ejecuta el motor NASM real en la nube y se usa desde el celular.",
+    "La web ejecuta el motor NASM real en la nube, responde con IA y por voz desde el celular.",
     "La neurona base hace visible el aprendizaje: W = 2.500069 en la época 400.",
   ];
   concl.forEach((t, i) => {
     s.addImage({ objectName: `a${2 + i}_float_ck${i}`, data: ic.ok, x: 0.55, y: 1.3 + i * 0.77, w: 0.38, h: 0.38 });
     s.addText(t, { objectName: `a${2 + i}_float_ck${i}t`, isTextBox: true, x: 1.1, y: 1.22 + i * 0.77, w: 5.3, h: 0.62, fontSize: 14, color: INK, margin: 0, valign: "middle" });
   });
-  s.addNotes("Concluimos que la aplicación responde sobre el Estatuto y el Reglamento con el artículo exacto; que el motor en ensamblador con instrucciones SIMD es rápido; que la preparación BM25 da buenos resultados; que la web ejecuta el motor real en la nube; y que la neurona base vuelve visible el aprendizaje.");
+  s.addNotes("Concluimos que la aplicación responde sobre el Estatuto y el Reglamento con el artículo exacto; que el motor en ensamblador con instrucciones SIMD es rápido; que la preparación BM25 da buenos resultados; que la web ejecuta el motor real en la nube, responde con IA citando el artículo y se usa por voz; y que la neurona base vuelve visible el aprendizaje.");
 
   // ================= GRACIAS =================
   s = pres.addSlide({ masterName: "OSCURO", sectionTitle: "Conclusiones" });

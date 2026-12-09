@@ -733,3 +733,4 @@ tbody tr:nth-child(even) { background: #f6f8fb; }
   .medidores dd { font-size: 0.9rem; }
   .articulo { padding-left: 1rem; }
 }
+.aviso-voz { margin: 0.6rem 0 0; color: #ffd98a; font-size: 0.9rem; }
