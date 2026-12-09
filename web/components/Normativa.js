@@ -4,7 +4,8 @@
 // Reglamento General y de Debates del ICU.
 // 1) El motor NASM (en AWS) calcula el producto punto pregunta·artículo con SIMD.
 //    Si el servidor no responde, la misma búsqueda se hace aquí en el navegador.
-// 2) Si la computadora tiene Ollama, un modelo local redacta la respuesta citando artículos.
+// 2) La respuesta la redacta una IA: Ollama si la computadora lo tiene; si no (por ejemplo
+//    en un telefono), Google Gemini desde el servidor (/api/ia). Siempre cita los articulos.
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Activity, BookOpenCheck, Bot, Cpu, Search } from "lucide-react";
@@ -46,7 +47,10 @@ export default function Normativa() {
         const ms = (j.models || []).map((m) => m.name).filter((n) => !n.includes("embed"));
         setModelos(ms); setModelo(ms.find((n) => n.startsWith("qwen2.5")) || ms[0] || ""); setEstadoIA(ms.length ? "ok" : "sin-modelo");
       })
-      .catch(() => setEstadoIA("no"));
+      .catch(() => {
+        // Sin Ollama (telefono u otra PC): se usa la IA en la nube si el servidor tiene clave
+        fetch("/api/ia").then((r) => r.json()).then((j) => setEstadoIA(j.disponible ? "nube" : "no")).catch(() => setEstadoIA("no"));
+      });
     actualizarMonitor();
   }, []);
 
@@ -95,7 +99,9 @@ export default function Normativa() {
       return { consultas: s.consultas + 1, articulos: art, ultimas: [{ pregunta: q, primero: `${nombreDoc(r.articulos[0])} ${r.articulos[0].num}` }, ...s.ultimas].slice(0, 6) };
     });
     if (!r.enNavegador) actualizarMonitor();
+    setRespuesta("");
     if (estadoIA === "ok") redactar(q, r.articulos);
+    else if (estadoIA === "nube") redactarNube(q, r.articulos);
   }
 
   async function redactar(q, articulos) {
@@ -112,6 +118,18 @@ export default function Normativa() {
         for (const l of ls) if (l.trim()) { txt += JSON.parse(l).message?.content || ""; setRespuesta(txt); }
       }
     } catch { setRespuesta("No se pudo conectar con Ollama. Revisa la guía de instalación (docs/GUIA_IA_LOCAL.md)."); }
+  }
+
+  async function redactarNube(q, articulos) {
+    try {
+      const res = await fetch("/api/ia", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pregunta: q, articulos: articulos.slice(0, 4).map(({ documento, num, nombre, texto }) => ({ documento, num, nombre, texto })) }),
+      });
+      const j = await res.json();
+      if (res.ok) setRespuesta(j.texto);
+      else setRespuesta(j.error === "cupo" ? "La IA en la nube llegó a su límite gratuito por ahora. Abajo tienes los artículos que encontró el motor." : "La IA no respondió esta vez. Abajo tienes los artículos que encontró el motor.");
+    } catch { setRespuesta("La IA no respondió esta vez. Abajo tienes los artículos que encontró el motor."); }
   }
 
   const masConsultados = monitor?.mas_consultados?.length ? monitor.mas_consultados : Object.entries(sesion.articulos).sort((a, b) => b[1] - a[1]).slice(0, 6);
@@ -147,8 +165,11 @@ export default function Normativa() {
         {resultado && (
           <motion.section className="historial" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
             <h2><Bot size={20} aria-hidden="true" /> Respuesta</h2>
-            {estadoIA === "ok" ? (
-              <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.55 }}>{respuesta || "Redactando con el modelo local…"}</p>
+            {estadoIA === "ok" || estadoIA === "nube" ? (
+              <>
+                <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.55 }}>{respuesta || (estadoIA === "ok" ? "Redactando con el modelo local…" : "Redactando con la IA (Gemini)…")}</p>
+                <p className="nota" style={{ marginTop: 4 }}>{estadoIA === "ok" ? "Redactado por IA local (Ollama)" : "Redactado por IA en la nube (Google Gemini)"} a partir de los artículos que encontró el motor NASM. Verifica siempre el artículo original.</p>
+              </>
             ) : (
               <p className="nota">Para una respuesta redactada instala Ollama en esta computadora (ver guía). Abajo tienes los artículos que encontró el motor.</p>
             )}
@@ -176,7 +197,7 @@ export default function Normativa() {
             <div className="dato"><span className="visor__etiqueta">Dónde se calculó</span><span className="cifra">{resultado ? (resultado.enNavegador ? "Navegador" : "Motor NASM") : "—"}</span></div>
           </div>
           <p className="nota" style={{ marginTop: 8 }}>
-            IA local: {estadoIA === "ok" ? `conectada (${modelo})` : estadoIA === "buscando" ? "buscando…" : "no encontrada — la búsqueda funciona igual"}
+            IA: {estadoIA === "ok" ? `local, conectada (${modelo})` : estadoIA === "nube" ? "Google Gemini (en la nube)" : estadoIA === "buscando" ? "buscando…" : "no disponible — la búsqueda funciona igual"}
             {modelos.length > 1 && (
               <select value={modelo} onChange={(e) => setModelo(e.target.value)} style={{ marginLeft: 8 }}>{modelos.map((m) => <option key={m}>{m}</option>)}</select>
             )}

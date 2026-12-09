@@ -35,3 +35,9 @@ CODIGO_FUENTE_TXT/9_herramientas/herramientas__carta__*
 /actualizar_github.bat
 /*_log.txt
 .vercel/
+
+# archivos personales que no son del proyecto (planillas, extractos)
+/*.xlsx
+/*.xls
+/*.pdf
+/*.docx
