@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 const NORMAS = path.join(process.cwd(), "public", "normas");
 let MODELO = null;
+const PESO_IA = Number(process.env.PESO_IA || 0.3);
 const monitor = { inicio: new Date().toISOString(), consultas: 0, ciclos_total: 0, articulos: {}, ultimas: [] };
 
 const ficha = (a, s, t = {}) => ({ sigla: a.sigla, documento: a.doc, num: a.num, nombre: a.nombre, titulo: a.titulo, capitulo: a.capitulo, seccion: a.seccion, texto: a.texto, puntaje: +s.toFixed(4), ia: Boolean(t.ia), soloIA: Boolean(t.soloIA) });
@@ -45,19 +46,22 @@ export async function POST(request) {
     if (!MODELO) MODELO = JSON.parse(fs.readFileSync(path.join(NORMAS, "modelo.json"), "utf8"));
     const t0 = process.hrtime.bigint();
     const directo = V.articuloDirecto(pregunta, MODELO.normas);
-    const texto = extra ? `${pregunta} ${extra}` : pregunta;
-    const vec = V.vectorPregunta(texto, MODELO);
+    // Si la IA amplió la pregunta, el vector que recibe el motor es la pregunta original con peso 1
+    // más la ampliación con peso PESO_IA: la ampliación agrega sinónimos formales sin tapar la pregunta.
+    const vec = V.vectorPregunta(pregunta, MODELO);
+    if (extra) {
+      const ve = V.vectorPregunta(extra, MODELO);
+      for (let k = 0; k < vec.length; k++) vec[k] += PESO_IA * ve[k];
+    }
     const r = JSON.parse(await ejecutarNasm("consulta", [path.join(NORMAS, "indice.bin"), "40"], Buffer.from(vec.buffer)));
-    let top = V.reordenar(texto, r.top.map((t) => ({ i: t.p, s: t.s })), MODELO, MODELO.normas, 8);
+    let top = V.reordenar(extra ? `${pregunta} ${extra}` : pregunta, r.top.map((t) => ({ i: t.p, s: t.s })), MODELO, MODELO.normas, 10);
     if (sugeridos.length) {
-      // los candidatos de la IA que el motor tambien encontro suben un 50 %; uno que el motor no vio entra al final
+      // los candidatos de la IA que el motor también encontró suben un 30 %; la IA no agrega artículos por su cuenta
       const idx = (a) => MODELO.normas.findIndex((n) => n.sigla === a.doc && n.num === +a.num);
       const cand = new Set(sugeridos.map(idx).filter((i) => i >= 0));
-      top = top.map((t) => (cand.has(t.i) ? { ...t, s: t.s * 1.5, ia: true } : t)).sort((a, b) => b.s - a.s);
-      const fuera = [...cand].find((i) => !top.some((t) => t.i === i));
-      top = top.slice(0, fuera !== undefined ? 4 : 5);
-      if (fuera !== undefined) top.push({ i: fuera, s: 0, ia: true, soloIA: true });
-    } else top = top.slice(0, 5);
+      top = top.map((t) => (cand.has(t.i) ? { ...t, s: t.s * 1.3, ia: true } : t)).sort((a, b) => b.s - a.s);
+    }
+    top = top.slice(0, 5);
     if (directo !== null) top = [{ i: directo, s: 99 }, ...top.filter((t) => t.i !== directo)].slice(0, 5);
     const ms = Number(process.hrtime.bigint() - t0) / 1e6;
     const articulos = top.map((t) => ficha(MODELO.normas[t.i], t.s, t));
