@@ -176,6 +176,15 @@ export default function Normativa() {
     return () => { try { window.speechSynthesis?.cancel(); } catch {} };
   }, []);
 
+  // "Preguntar otra vez" desde Mis consultas
+  const consultarRef = useRef(null);
+  consultarRef.current = consultar;
+  useEffect(() => {
+    const otra = (e) => { window.scrollTo({ top: 0, behavior: "smooth" }); consultarRef.current?.(e.detail); };
+    window.addEventListener("deepasm:consultar", otra);
+    return () => window.removeEventListener("deepasm:consultar", otra);
+  }, []);
+
   // ---------- voz ----------
   function dictar() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -331,11 +340,11 @@ export default function Normativa() {
     <div className="consulta">
       {/* ---------- pregunta ---------- */}
       <section className="consulta__pregunta" aria-labelledby="titulo-consulta">
-        <h2 id="titulo-consulta" className="consulta__titulo">Pregúntale al Estatuto y al Reglamento del ICU</h2>
+        <h1 id="titulo-consulta" className="consulta__titulo">Pregúntale al Estatuto y al Reglamento del ICU</h1>
         <p className="consulta__bajada">Escribe o dicta tu pregunta. Te respondemos con el artículo exacto de la normativa de la UAGRM.</p>
         <form className="barra-pregunta" onSubmit={(e) => { e.preventDefault(); consultar(); }}>
           <Search className="barra-pregunta__lupa" size={20} aria-hidden="true" />
-          <input value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder={escuchando ? "Te escucho…" : "Ej.: ¿cuál es el quórum del ICU?"}
+          <input value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder={escuchando ? "Te escucho…" : "Ej.: ¿cuál es el quórum del ICU?…"} name="pregunta" autoComplete="off"
             maxLength={300} aria-label="Tu pregunta" enterKeyHint="search" />
           {vozDisponible.dictar && (
             <button type="button" className={`barra-pregunta__voz${escuchando ? " barra-pregunta__voz--activa" : ""}`} onClick={dictar}
@@ -353,12 +362,15 @@ export default function Normativa() {
 
       {/* ---------- respuestas ---------- */}
       {!resultado && !cargando && (
-        <section className="consulta__vacia">
-          <BookOpenCheck size={28} aria-hidden="true" />
-          <p>Las respuestas aparecen aquí en dos partes: lo que redacta la IA y la evidencia que encontró el motor en ensamblador.</p>
+        <section className="pasos" aria-label="Cómo responde la aplicación">
+          <ol>
+            <li><span className="pasos__n">1</span><strong>Preguntas</strong><span>Escribe o dicta con tus palabras. La IA la entiende y la pasa al lenguaje de la normativa.</span></li>
+            <li><span className="pasos__n">2</span><strong>El motor busca</strong><span>El binario NASM compara tu pregunta con los 475 pasajes, 4 números por instrucción.</span></li>
+            <li><span className="pasos__n">3</span><strong>Recibes el artículo</strong><span>La IA explica citando el artículo; abajo tienes el texto oficial completo.</span></li>
+          </ol>
         </section>
       )}
-      {cargando && <p className="consulta__cargando" role="status">{paso || "El motor NASM está comparando tu pregunta con los 475 pasajes…"}</p>}
+      {cargando && <p className="consulta__cargando" role="status" aria-live="polite">{paso || "El motor NASM está comparando tu pregunta con los 475 pasajes…"}</p>}
 
       <AnimatePresence>
         {resultado && (
@@ -399,11 +411,11 @@ export default function Normativa() {
               {estadoIA === "nube" && estadoRespuesta !== "redactando" && (
                 <form className="seguimiento" onSubmit={(e) => { e.preventDefault(); const t = seguimiento; setSeguimiento(""); consultar(t, true); }}>
                   <MessageCircle size={17} aria-hidden="true" />
-                  <input value={seguimiento} onChange={(e) => setSeguimiento(e.target.value)} placeholder="Sigue preguntando sobre esto…" aria-label="Pregunta de seguimiento" maxLength={300} />
+                  <input value={seguimiento} onChange={(e) => setSeguimiento(e.target.value)} placeholder="Sigue preguntando sobre esto…" aria-label="Pregunta de seguimiento" name="seguimiento" autoComplete="off" maxLength={300} />
                   <button type="submit" aria-label="Enviar pregunta de seguimiento" disabled={seguimiento.trim().length < 3 || cargando}><Send size={16} aria-hidden="true" /></button>
                 </form>
               )}
-              <p className="carril__aviso">La IA puede equivocarse: confirma siempre en el artículo original.{guardado && <> · {guardado}</>}
+              <p className="carril__aviso" aria-live="polite">La IA puede equivocarse: confirma siempre en el artículo original.{guardado && <> · {guardado}</>}
                 {historial.length > 1 && <> · <button type="button" className="enlace" onClick={() => { setHistorial([]); setResultado(null); setPregunta(""); }}><RotateCcw size={12} aria-hidden="true" /> Nueva conversación</button></>}
               </p>
             </section>
