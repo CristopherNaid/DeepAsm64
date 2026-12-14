@@ -43,3 +43,9 @@ CODIGO_FUENTE_TXT/9_herramientas/herramientas__carta__*
 /*.docx
 # archivos temporales de Office
 ~$*
+
+# salidas de Claude y video en bruto
+/Claude outputs/
+/video/grabaciones/
+/video/remotion-deepasm/
+*.mp4

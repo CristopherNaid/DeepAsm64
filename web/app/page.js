@@ -27,19 +27,24 @@ export default function Inicio() {
 
   return (
     <>
-      <header className="cabecera">
-        <div className="cabecera__institucion">
-          <img src="/escudo-ficct.png" alt="Escudo de la FICCT" className="cabecera__escudo" />
-          <div>
-            <p className="cabecera__universidad">Universidad Autónoma Gabriel René Moreno</p>
-            <p className="cabecera__facultad">Facultad de Ingeniería en Ciencias de la Computación y Telecomunicaciones</p>
+      <div className="franja">
+        <div className="franja__dentro">
+          <img src="/logo-uagrm.png" alt="UAGRM" className="franja__uagrm" />
+          <img src="/escudo-ficct-hd.png" alt="Escudo de la FICCT" className="franja__ficct" />
+          <div className="franja__texto">
+            <p className="franja__universidad">Universidad Autónoma Gabriel René Moreno</p>
+            <p className="franja__facultad">Facultad de Ingeniería en Ciencias de la Computación y Telecomunicaciones</p>
           </div>
+          <img src="/logo-iicct.png" alt="Instituto de Investigación FICCT – UAGRM" className="franja__iicct" />
         </div>
+      </div>
+      <header className="cabecera">
         <div className="cabecera__marca">
           <img src="/logo-deepasm64.png" alt="Logo de DeepAsm 64" className="cabecera__logo" />
-          <div>
-            <h1>DeepAsm 64</h1>
-            <p>Consulta del Estatuto Orgánico de la UAGRM y del Reglamento General y de Debates del ICU con un motor de búsqueda escrito en ensamblador x86-64 SIMD. Proyecto N.º 123.</p>
+          <h1>DeepAsm 64</h1>
+          <p className="cabecera__bajada">Consulta del Estatuto Orgánico de la UAGRM y del Reglamento General y de Debates del ICU con un motor de búsqueda escrito en ensamblador x86-64 SIMD.</p>
+          <div className="cabecera__proyecto" aria-label="Proyecto número 123">
+            <span>Proyecto N.º</span><strong>123</strong>
           </div>
         </div>
         <nav className="pestanas" aria-label="Secciones">

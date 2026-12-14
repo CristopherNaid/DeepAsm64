@@ -1,0 +1,99 @@
+# Mapa del Estatuto Orgánico y del Reglamento de Debates (generado de normas.json)
+
+
+## ESTATUTO ORGÁNICO DE LA UAGRM (246 artículos)
+
+- CAPÍTULO PRIMERO · NATURALEZA, PRINCIPIOS Y FINES: arts. 1–12
+    - SECCIÓN I · Naturaleza: arts. 1–3
+    - SECCIÓN II · Autonomía y principios: arts. 4–4
+    - SECCIÓN III · Misión y Visión: arts. 5–6
+    - SECCIÓN IV · Símbolos de la Universidad Autónoma: arts. 7–10
+    - SECCIÓN V · Fechas y lugares conmemorativos: arts. 11–12
+- CAPÍTULO SEGUNDO · CONSTITUCIÓN DE LA UNIVERSIDAD: arts. 13–18
+    - SECCIÓN I · Constitución: arts. 13–18
+- CAPÍTULO TERCERO · GOBIERNO UNIVERSITARIO Y SUS ÓRGANOS: arts. 19–81
+    - SECCIÓN I · Gobierno Universitario: arts. 19–19
+    - SECCIÓN II · Congreso Universitario: arts. 20–23
+    - SECCIÓN III · Ilustre Consejo Universitario: arts. 24–34
+    - SECCIÓN IV · Rector: arts. 35–41
+    - SECCIÓN V · Vicerrector: arts. 42–48
+    - SECCIÓN VI · Consejos Facultativos: arts. 49–58
+    - SECCIÓN VII · Decano: arts. 59–64
+    - SECCIÓN VIII · Vicedecano: arts. 65–72
+    - SECCIÓN IX · Consejos y Directores de Carrera: arts. 73–81
+- CAPÍTULO CUARTO · ÓRGANOS ESPECIALES: arts. 82–94
+    - SECCIÓN I · Corte Electoral Universitaria: arts. 83–84
+    - SECCIÓN II · Contraloría Universitaria: arts. 85–86
+    - SECCIÓN III · Defensoría Universitaria: arts. 87–89
+    - SECCIÓN IV · Tribunal de Justicia Universitaria: arts. 90–92
+    - SECCIÓN V · Consejo de Consulta Social: arts. 93–93
+    - SECCIÓN VI · Disposiciones comunes a los: arts. 94–94
+- CAPÍTULO QUINTO · RÉGIMEN ACADÉMICO: arts. 95–178
+    - SECCIÓN I · Estructura académica de la Universidad: arts. 95–99
+    - SECCIÓN II · Régimen docente y el Escalafón de la: arts. 100–110
+    - SECCIÓN III · Organizaciones docentes: arts. 111–111
+    - SECCIÓN IV · Régimen estudiantil: arts. 112–115
+    - SECCIÓN V · Deberes y derechos de los estudiantes: arts. 116–117
+    - SECCIÓN VI · Organizaciones estudiantiles: arts. 118–120
+    - SECCIÓN VII · Titulación: arts. 121–123
+    - SECCIÓN VIII · Internacionalización de la Universidad: arts. 124–127
+    - SECCIÓN IX · Programas de formación profesional: arts. 128–135
+    - SECCIÓN X · Universidad presencial, virtual, semipresencial: arts. 136–136
+    - SECCIÓN XI · Infraestructura de apoyo académico: arts. 137–137
+    - SECCIÓN XII · Investigación, ciencia, técnica, tecnología,: arts. 138–149
+    - SECCIÓN XIII · Extensión e interacción social: arts. 150–162
+    - SECCIÓN XIV · Sistema de Posgrado: arts. 163–168
+    - SECCIÓN XV · Evaluación y acreditación: arts. 169–175
+    - SECCIÓN XVI · Gestión del conocimiento, innovación: arts. 176–178
+- CAPÍTULO SEXTO · RÉGIMEN ECONÓMICO, FINANCIERO: arts. 179–231
+    - SECCIÓN I · Definición y principios: arts. 179–180
+    - SECCIÓN II · Sistemas de gestión: arts. 181–183
+    - SECCIÓN III · Secretario General de la Universidad: arts. 184–188
+    - SECCIÓN IV · Secretario General de la Facultad: arts. 189–190
+    - SECCIÓN V · Dirección Administrativa, Económica: arts. 191–197
+    - SECCIÓN VI · Jefatura de Administración, Economía: arts. 198–199
+    - SECCIÓN VII · Dirección de Tecnología de la Información: arts. 200–204
+    - SECCIÓN VIII · Patrimonio universitario: arts. 205–207
+    - SECCIÓN IX · Recursos económicos financieros: arts. 208–211
+    - SECCIÓN X · Presupuesto universitario: arts. 212–216
+    - SECCIÓN XI · Fundaciones, empresas, microempresas y: arts. 217–225
+    - SECCIÓN XII · Trabajadores al servicio de la Universidad: arts. 226–231
+- CAPÍTULO SÉPTIMO · SERVICIO INTEGRAL DE BIENESTAR SOCIAL: arts. 232–245
+    - SECCIÓN I · Dirección Universitaria de Bienestar Social: arts. 232–235
+    - SECCIÓN II · Comité Universitario de Bienestar Social: arts. 236–237
+    - SECCIÓN III · Comité Facultativo de Bienestar Social: arts. 238–240
+    - SECCIÓN IV · Dependencias de la Dirección Universitaria: arts. 241–245
+- CAPÍTULO OCTAVO · JERARQUÍA NORMATIVA UNIVERSITARIA: arts. 246–246
+    - SECCIÓN I · Jerarquía normativa universitaria: arts. 246–246
+
+## REGLAMENTO GENERAL Y DE DEBATES DEL ICU (115 artículos)
+
+- TÍTULO I · MARCO INSTITUCIONAL > CAPITULO I · DISPOSICIONES GENERALES: arts. 1–4
+- TÍTULO I · MARCO INSTITUCIONAL > CAPITULO II · CONSTITUCION DEL ICU: arts. 5–6
+- TÍTULO I · MARCO INSTITUCIONAL > CAPÍTULO III · INSTALACIÓN DEL ICU: arts. 7–10
+- TITULO II · DERECHOS Y OBLIGACIONES DE LOS CONSEJEROS > CAPÍTULO I · DERECHOS Y PRERROGATIVAS: arts. 11–12
+- TITULO II · DERECHOS Y OBLIGACIONES DE LOS CONSEJEROS > CAPÍTULO II · DEBERES E IMPEDIMENTOS: arts. 13–14
+- TITULO II · DERECHOS Y OBLIGACIONES DE LOS CONSEJEROS > CAPÍTULO III · PÉRDIDA Y SUSPENSIÓN DEL MANDATO: arts. 15–16
+- TITULO III · ESTRUCTURA ORGÁNICA Y FUNCIONAL > CAPÍTULO I · ESTRUCTURA ORGANICA: arts. 17–17
+- TITULO III · ESTRUCTURA ORGÁNICA Y FUNCIONAL > CAPÍTULO II · PLENARIA: arts. 18–18
+- TITULO III · ESTRUCTURA ORGÁNICA Y FUNCIONAL > CAPÍTULO III · DIRECTIVA: arts. 19–29
+- TITULO III · ESTRUCTURA ORGÁNICA Y FUNCIONAL > CAPÍTULO IV · COMISIONES: arts. 30–39
+- TÍTULO IV · FUNCIONAMIENTO Y PROCEDIMIENTOS DEL CONSEJO > CAPÍTULO I · SESIONES: arts. 40–65
+    - SECCIÓN A: · MODALIDADES: arts. 40–41
+    - SECCION B: · SESIONES ORDINARIAS: arts. 42–57
+    - SECCIÓN C: · SESIONES EXTRAORDINARIAS: arts. 58–59
+    - SECCION D: · SESIONES PERMANENTES: arts. 60–63
+    - SECCIÓN VII · SESIONES DE COMISIONES: arts. 64–65
+- TÍTULO IV · FUNCIONAMIENTO Y PROCEDIMIENTOS DEL CONSEJO > CAPÍTULO II · MOCIONES: arts. 66–73
+- TÍTULO IV · FUNCIONAMIENTO Y PROCEDIMIENTOS DEL CONSEJO > CAPITULO III · VOTACIONES: arts. 74–84
+- TÍTULO IV · FUNCIONAMIENTO Y PROCEDIMIENTOS DEL CONSEJO > CAPÍTULO IV · INSTRUMENTOS DE ACCIÓN: arts. 85–91
+    - SECCIÓN A: · CLASIFICACIÓN: arts. 85–85
+    - SECCION B: · RESOLUCIONES Y DECLARACIONES DEL CONSEJO: arts. 86–89
+    - SECCIÓN C: · HOMENAJES Y DISTINCIONES: arts. 90–91
+- TÍTULO IV · FUNCIONAMIENTO Y PROCEDIMIENTOS DEL CONSEJO > CAPÍTULO VI · ACCIONES DE FISCALIZACIÓN: arts. 92–99
+    - SECCIÓN A: · PETICIONES DE INFORME ESCRITO: arts. 92–94
+    - SECCIÓN B: · PETICIÓN DE INFORME ORAL: arts. 95–99
+- TÍTULO VI · APOYO TÉCNICO Y ADMINISTRATIVO > CAPÍTULO I · APOYO TÉCNICO: arts. 100–105
+- TÍTULO VI · APOYO TÉCNICO Y ADMINISTRATIVO > CAPÍTULO III · RECURSOS FINANCIEROS: arts. 106–106
+- TITULO VII · DISPOSICIONES FINALES Y TRANSITORIAS > CAPÍTULO I · DISPOSICIONES FINALES: arts. 107–111
+- TITULO VII · DISPOSICIONES FINALES Y TRANSITORIAS > CAPITULO II · DISPOSICIONES TRANSITORIAS: arts. 112–115

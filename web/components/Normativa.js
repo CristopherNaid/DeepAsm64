@@ -6,12 +6,15 @@
 //  1) Respuesta de la IA: Gemini en la nube (o Ollama si esta computadora lo tiene)
 //     redacta usando SOLO los artículos que encontró el motor, y los cita.
 //  2) Respuesta del motor entrenado: el motor NASM (SIMD: movaps, mulps, addps) compara la
-//     pregunta con los 474 pasajes del índice BM25 y devuelve los artículos con su puntaje.
-// La pregunta se puede dictar por voz y la respuesta de la IA se puede escuchar.
-import { useEffect, useRef, useState } from "react";
+//     pregunta con los 475 pasajes del índice BM25 y devuelve los artículos con su puntaje.
+// Búsqueda inteligente: antes de buscar, Gemini lee la pregunta (y la conversación previa) con el
+// mapa de capítulos y la reescribe con el vocabulario de la normativa; el motor NASM sigue siendo
+// el que busca y ordena. Se puede seguir preguntando como en un chat.
+// La pregunta se puede dictar por voz; la respuesta y los artículos se pueden escuchar y copiar.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Activity, BookOpenCheck, Bot, Cpu, Mic, MicOff, Search, Square, Volume2 } from "lucide-react";
-import { vectorPregunta, buscar, reordenar, articuloDirecto } from "@/lib/vectorizar.mjs";
+import { Activity, BookOpenCheck, Bot, Check, Copy, Cpu, Library, MessageCircle, Mic, MicOff, RotateCcw, Search, Send, Sparkles, Square, Volume2 } from "lucide-react";
+import { vectorPregunta, buscar, reordenar, articuloDirecto, resaltar } from "@/lib/vectorizar.mjs";
 import { conMiles } from "@/lib/ieee754";
 import { guardarConsulta } from "@/lib/sesion";
 
@@ -47,6 +50,93 @@ function trozosConCitas(texto, articulos) {
   return partes;
 }
 
+// ---------- texto del artículo: resaltado, copiar, explorar ----------
+const rutaArticulo = (a) => [a.titulo, a.capitulo, a.seccion].filter(Boolean).join(" › ");
+const textoArticulo = (a, conRuta = true) =>
+  `${a.documento || a.doc}, Artículo ${a.num}${a.nombre ? ` (${a.nombre})` : ""}\n${conRuta && rutaArticulo(a) ? rutaArticulo(a) + "\n" : ""}\n${a.texto}`;
+
+async function copiarTexto(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch {}
+  const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand("copy"); } catch {}
+  document.body.removeChild(ta); return ok;
+}
+
+function BotonCopiar({ articulo }) {
+  const [ok, setOk] = useState(false);
+  return (
+    <button type="button" className="boton-escuchar" onClick={async () => { if (await copiarTexto(textoArticulo(articulo))) { setOk(true); setTimeout(() => setOk(false), 1800); } }}>
+      {ok ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />} {ok ? "¡Copiado!" : "Copiar artículo"}
+    </button>
+  );
+}
+
+// Texto COMPLETO del artículo: palabras de la pregunta subrayadas, frase que mejor responde en amarillo.
+function TextoResaltado({ texto, pregunta }) {
+  const partes = resaltar(texto, pregunta);
+  return (
+    <p className="articulo__texto">
+      {partes.map(([t, f], k) => (f.m || f.s)
+        ? <mark key={k} className={`${f.m ? "resalta-palabra" : ""} ${f.s ? "resalta-frase" : ""}`}>{t}</mark>
+        : t)}
+    </p>
+  );
+}
+
+// Explorador: documento › capítulo › artículo, con el texto completo.
+function Explorador({ cargar }) {
+  const [M, setM] = useState(null);
+  const [sigla, setSigla] = useState("EO");
+  const [cap, setCap] = useState("");
+  const [num, setNum] = useState(null);
+  const [abierto, setAbierto] = useState(false);
+  useEffect(() => { if (abierto && !M) cargar().then((x) => setM(x.M)); }, [abierto, M, cargar]);
+  const cap0 = (a) => [a.titulo, a.capitulo].filter(Boolean).join(" › ") || "Sin capítulo";
+  let cuerpo = <p className="carril__fuente">Cargando los 361 artículos…</p>;
+  if (M) {
+    const delDoc = M.normas.filter((a) => a.sigla === sigla);
+    const capitulos = [...new Set(delDoc.map(cap0))];
+    const capActual = capitulos.includes(cap) ? cap : capitulos[0];
+    const lista = delDoc.filter((a) => cap0(a) === capActual);
+    const art = lista.find((a) => a.num === num) || lista[0];
+    cuerpo = (
+      <>
+        <div className="explorador__filtros">
+          <label>Documento
+            <select value={sigla} onChange={(e) => { setSigla(e.target.value); setCap(""); setNum(null); }}>
+              <option value="EO">Estatuto Orgánico ({M.normas.filter((a) => a.sigla === "EO").length} artículos)</option>
+              <option value="RD">Reglamento de Debates ({M.normas.filter((a) => a.sigla === "RD").length} artículos)</option>
+            </select>
+          </label>
+          <label>Capítulo
+            <select value={capActual} onChange={(e) => { setCap(e.target.value); setNum(null); }}>
+              {capitulos.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="explorador__numeros">
+          {lista.map((a) => <button key={a.num} type="button" className="sugerencia-clara" aria-pressed={art && a.num === art.num} onClick={() => setNum(a.num)}>Art. {a.num}</button>)}
+        </div>
+        {art && (
+          <article className="explorador__articulo">
+            <h4>{art.doc}, Art. {art.num}{art.nombre ? ` · ${art.nombre}` : ""}</h4>
+            <p className="articulo__ubicacion">{rutaArticulo(art)}</p>
+            <p className="articulo__texto">{art.texto}</p>
+            <div className="articulo__acciones"><BotonCopiar articulo={{ ...art, documento: art.doc }} /></div>
+          </article>
+        )}
+      </>
+    );
+  }
+  return (
+    <details className="explicacion explorador" onToggle={(e) => setAbierto(e.currentTarget.open)}>
+      <summary><Library size={16} aria-hidden="true" /> Explorar por capítulo</summary>
+      {abierto && cuerpo}
+    </details>
+  );
+}
+
 export default function Normativa() {
   const [pregunta, setPregunta] = useState("");
   const [resultado, setResultado] = useState(null);
@@ -58,10 +148,14 @@ export default function Normativa() {
   const [monitor, setMonitor] = useState(null);
   const [abierto, setAbierto] = useState(null);
   const [escuchando, setEscuchando] = useState(false);
-  const [hablando, setHablando] = useState(false);
+  const [hablando, setHablando] = useState(null); // "ia" o la clave del artículo
   const [vozDisponible, setVozDisponible] = useState({ dictar: false, leer: false });
   const [guardado, setGuardado] = useState("");
   const [avisoVoz, setAvisoVoz] = useState("");
+  const [entendida, setEntendida] = useState(null);   // lo que la IA entendió de la pregunta
+  const [historial, setHistorial] = useState([]);     // conversación: [{pregunta, respuesta}]
+  const [seguimiento, setSeguimiento] = useState("");
+  const [paso, setPaso] = useState("");
   const reconocedor = useRef(null);
   const local = useRef(null);
   const ultimaPregunta = useRef("");
@@ -106,26 +200,33 @@ export default function Normativa() {
     try { r.start(); } catch { setEscuchando(false); }
   }
 
-  function escuchar() {
+  // Lee en voz alta un texto (la respuesta de la IA o un artículo). Un segundo toque lo detiene.
+  function hablar(id, texto) {
     const s = window.speechSynthesis;
-    if (hablando) { s.cancel(); setHablando(false); return; }
-    const limpio = respuesta.replace(/\(([^)]*)\)/g, ", $1,");
+    s.cancel();
+    if (hablando === id) { setHablando(null); return; }
+    const limpio = texto.replace(/\(([^)]*)\)/g, ", $1,").replace(/Art\./g, "artículo");
     const u = new SpeechSynthesisUtterance(limpio);
     u.lang = "es-ES";
     const voz = s.getVoices().find((v) => v.lang?.startsWith("es"));
     if (voz) u.voice = voz;
-    u.rate = 1; u.onend = () => setHablando(false); u.onerror = () => setHablando(false);
-    s.cancel(); s.speak(u); setHablando(true);
+    u.rate = 1; u.onend = () => setHablando(null); u.onerror = () => setHablando(null);
+    s.speak(u); setHablando(id);
   }
+  const escuchar = () => hablar("ia", respuesta);
 
   // ---------- motor ----------
-  async function busquedaLocal(q) {
+  const cargarIndice = useCallback(async () => {
     if (!local.current) {
       const [m, b] = await Promise.all([fetch("/normas/modelo.json").then((r) => r.json()), fetch("/normas/indice.bin").then((r) => r.arrayBuffer())]);
       const dv = new DataView(b);
       local.current = { M: m, n: dv.getInt32(0, true), idx: new Float32Array(b, 16) };
     }
-    const { M, n, idx } = local.current;
+    return local.current;
+  }, []);
+
+  async function busquedaLocal(q) {
+    const { M, n, idx } = await cargarIndice();
     const t0 = performance.now();
     let top = reordenar(q, buscar(vectorPregunta(q, M), idx, n, M.D, 40), M, M.normas, 5);
     const d = articuloDirecto(q, M.normas);
@@ -137,35 +238,58 @@ export default function Normativa() {
     };
   }
 
-  async function consultar(q = pregunta) {
+  // Pide a la IA que entienda la pregunta (con la conversación previa) antes de que el motor busque.
+  async function entender(q, previo) {
+    try {
+      const res = await fetch("/api/ia", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ modo: "expandir", pregunta: q, historial: previo }), signal: AbortSignal.timeout(8000),
+      });
+      const j = await res.json();
+      return res.ok ? j : null;
+    } catch { return null; }
+  }
+
+  // conversacion = true: pregunta de seguimiento (mantiene el chat); false: conversación nueva.
+  async function consultar(q = pregunta, conversacion = false) {
     q = q.trim(); if (q.length < 3 || cargando) return;
     try { window.speechSynthesis?.cancel(); } catch {}
-    setHablando(false); setPregunta(q); setCargando(true); setRespuesta(""); setResultado(null); setGuardado("");
+    const previo = conversacion ? historial : [];
+    if (!conversacion) setHistorial([]);
+    setHablando(null); setPregunta(conversacion ? pregunta : q); setCargando(true); setRespuesta(""); setResultado(null); setGuardado(""); setEntendida(null);
     ultimaPregunta.current = q;
+    let ayuda = null;
+    if (estadoIA === "nube") { setPaso("La IA está entendiendo tu pregunta…"); ayuda = await entender(q, previo); setEntendida(ayuda); }
+    setPaso("El motor NASM está comparando tu pregunta con los 475 pasajes…");
     let r;
     try {
-      const res = await fetch("/api/consulta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pregunta: q }) });
+      const res = await fetch("/api/consulta", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pregunta: q, extra: ayuda ? `${ayuda.consulta} ${ayuda.claves}` : "", sugeridos: ayuda?.articulos || [] }),
+      });
       r = await res.json();
       if (!res.ok) throw new Error(r.error);
     } catch {
-      r = await busquedaLocal(q);
+      r = await busquedaLocal(ayuda ? `${q} ${ayuda.consulta} ${ayuda.claves}` : q);
     }
-    setResultado(r); setCargando(false); setAbierto(r.articulos[0] ? claveArt(r.articulos[0]) : null);
+    r.preguntaVista = q;
+    setResultado(r); setCargando(false); setPaso(""); setAbierto(r.articulos[0] ? claveArt(r.articulos[0]) : null);
     if (r.monitor) setMonitor(r.monitor);
     let texto = "";
     if (estadoIA === "local") texto = await redactarLocal(q, r.articulos);
-    else if (estadoIA === "nube") texto = await redactarNube(q, r.articulos);
+    else if (estadoIA === "nube") texto = await redactarNube(ayuda?.consulta && conversacion ? `${q} (${ayuda.consulta})` : q, r.articulos, previo);
     if (ultimaPregunta.current !== q) return;
+    setHistorial([...previo, { pregunta: q, respuesta: texto }]);
     const donde = await guardarConsulta({ pregunta: q, respuesta_ia: texto, articulos: r.articulos.slice(0, 3).map((a) => `${nombreDoc(a)} ${a.num}`), ciclos: r.motor?.ciclos });
     setGuardado(donde === "nube" ? "Guardado en tu historial" : "Guardado en este dispositivo");
   }
 
-  async function redactarNube(q, articulos) {
+  async function redactarNube(q, articulos, previo = []) {
     setEstadoRespuesta("redactando");
     try {
       const res = await fetch("/api/ia", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pregunta: q, articulos: articulos.slice(0, 4).map(({ documento, num, nombre, texto }) => ({ documento, num, nombre, texto })) }),
+        body: JSON.stringify({ pregunta: q, historial: previo, articulos: articulos.slice(0, 4).map(({ documento, num, nombre, texto }) => ({ documento, num, nombre, texto })) }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error);
@@ -200,7 +324,7 @@ export default function Normativa() {
     document.getElementById(`art-${destino}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  const maxPuntaje = resultado ? Math.max(...resultado.articulos.filter((a) => a.puntaje < 99).map((a) => a.puntaje), 1) : 1;
+  const maxPuntaje = resultado ? Math.max(...resultado.articulos.filter((a) => a.puntaje < 99).map((a) => a.puntaje), 0.0001) : 1;
   const nombreIA = estadoIA === "local" ? `IA local (${modelo})` : "Google Gemini";
 
   return (
@@ -234,7 +358,7 @@ export default function Normativa() {
           <p>Las respuestas aparecen aquí en dos partes: lo que redacta la IA y la evidencia que encontró el motor en ensamblador.</p>
         </section>
       )}
-      {cargando && <p className="consulta__cargando" role="status">El motor NASM está comparando tu pregunta con los 474 pasajes…</p>}
+      {cargando && <p className="consulta__cargando" role="status">{paso || "El motor NASM está comparando tu pregunta con los 475 pasajes…"}</p>}
 
       <AnimatePresence>
         {resultado && (
@@ -248,11 +372,19 @@ export default function Normativa() {
                   <p className="carril__fuente">{estadoIA === "no" ? "IA no disponible en este servidor" : `Redactada por ${nombreIA} solo con los artículos que encontró el motor`}</p>
                 </div>
                 {vozDisponible.leer && estadoRespuesta === "lista" && (
-                  <button type="button" className="boton-escuchar" onClick={escuchar} aria-pressed={hablando}>
-                    {hablando ? <><Square size={14} aria-hidden="true" /> Detener</> : <><Volume2 size={16} aria-hidden="true" /> Escuchar</>}
+                  <button type="button" className="boton-escuchar" onClick={escuchar} aria-pressed={hablando === "ia"}>
+                    {hablando === "ia" ? <><Square size={14} aria-hidden="true" /> Detener</> : <><Volume2 size={16} aria-hidden="true" /> Escuchar</>}
                   </button>
                 )}
               </header>
+              {historial.length > 0 && (
+                <ol className="chat" aria-label="Conversación anterior">
+                  {historial.filter((t) => t.pregunta !== resultado.preguntaVista).map((t, k) => (
+                    <li key={k}><p className="chat__pregunta">{t.pregunta}</p>{t.respuesta && <p className="chat__respuesta">{t.respuesta}</p>}</li>
+                  ))}
+                </ol>
+              )}
+              {historial.length > 0 && <p className="chat__actual">{resultado.preguntaVista}</p>}
               {estadoIA === "no" ? (
                 <p className="carril__texto carril__texto--suave">Lee la respuesta del motor entrenado: allí está el artículo que responde tu pregunta.</p>
               ) : estadoRespuesta === "redactando" && !respuesta ? (
@@ -264,7 +396,16 @@ export default function Normativa() {
                     : <span key={k}>{p.texto}</span>)}
                 </p>
               )}
-              <p className="carril__aviso">La IA puede equivocarse: confirma siempre en el artículo original.{guardado && <> · {guardado}</>}</p>
+              {estadoIA === "nube" && estadoRespuesta !== "redactando" && (
+                <form className="seguimiento" onSubmit={(e) => { e.preventDefault(); const t = seguimiento; setSeguimiento(""); consultar(t, true); }}>
+                  <MessageCircle size={17} aria-hidden="true" />
+                  <input value={seguimiento} onChange={(e) => setSeguimiento(e.target.value)} placeholder="Sigue preguntando sobre esto…" aria-label="Pregunta de seguimiento" maxLength={300} />
+                  <button type="submit" aria-label="Enviar pregunta de seguimiento" disabled={seguimiento.trim().length < 3 || cargando}><Send size={16} aria-hidden="true" /></button>
+                </form>
+              )}
+              <p className="carril__aviso">La IA puede equivocarse: confirma siempre en el artículo original.{guardado && <> · {guardado}</>}
+                {historial.length > 1 && <> · <button type="button" className="enlace" onClick={() => { setHistorial([]); setResultado(null); setPregunta(""); }}><RotateCcw size={12} aria-hidden="true" /> Nueva conversación</button></>}
+              </p>
             </section>
 
             {/* carril 2: motor entrenado */}
@@ -276,6 +417,9 @@ export default function Normativa() {
                   <p className="carril__fuente">{resultado.enNavegador ? "Calculada en tu navegador (respaldo)" : "Motor NASM x86-64 con SIMD, en la nube"}</p>
                 </div>
               </header>
+              {entendida && (
+                <p className="entendida"><Sparkles size={15} aria-hidden="true" /> <span>Búsqueda ampliada por la IA: <em>{entendida.consulta}</em></span></p>
+              )}
               <dl className="medidores">
                 <div><dt>Pasajes comparados</dt><dd>{conMiles(resultado.motor.pasajes)}</dd></div>
                 <div><dt>Dimensiones</dt><dd>{conMiles(resultado.motor.dimensiones)}</dd></div>
@@ -290,14 +434,27 @@ export default function Normativa() {
                         <span className="ranking__puesto">{k + 1}</span>
                         <span className="ranking__nombre">
                           <strong>{nombreDoc(a)}, Art. {a.num}</strong>{a.nombre ? ` · ${a.nombre}` : ""}
-                          <span className="ranking__barra" aria-hidden="true"><span style={{ width: directo ? "100%" : `${Math.max(6, (100 * a.puntaje) / maxPuntaje)}%` }} /></span>
+                          {a.ia && <span className="etiqueta-ia">{a.soloIA ? "sugerido por la IA" : "la IA también lo sugirió"}</span>}
+                          <span className="ranking__barra" aria-hidden="true"><span style={{ width: directo ? "100%" : `${a.soloIA ? 6 : Math.max(6, Math.min(100, (100 * a.puntaje) / maxPuntaje))}%` }} /></span>
                         </span>
-                        <span className="ranking__puntaje">{directo ? "directo" : a.puntaje.toFixed(2)}</span>
+                        <span className="ranking__puntaje">{directo ? "directo" : a.soloIA ? "IA" : a.puntaje.toFixed(2)}</span>
                       </button>
                       {abierto === id && (
                         <motion.div className="articulo" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}>
-                          <p className="articulo__ubicacion">{a.documento}{a.capitulo ? ` · ${a.capitulo}` : ""}{a.seccion ? ` · ${a.seccion}` : ""}</p>
-                          <p className="articulo__texto">{a.texto}</p>
+                          <p className="articulo__ubicacion">{a.documento}{rutaArticulo(a) ? ` › ${rutaArticulo(a)}` : ""}</p>
+                          <TextoResaltado texto={a.texto} pregunta={resultado.preguntaVista} />
+                          <p className="leyenda"><span className="resalta-palabra">Subrayado</span>: palabras de tu pregunta · <span className="resalta-frase">amarillo</span>: la frase que mejor responde</p>
+                          <div className="articulo__acciones">
+                            <BotonCopiar articulo={a} />
+                          {vozDisponible.leer && (
+                            <>
+                              <button type="button" className="boton-escuchar" aria-pressed={hablando === id}
+                                onClick={() => hablar(id, `${a.documento}, artículo ${a.num}. ${a.nombre ? a.nombre + ". " : ""}${a.texto}`)}>
+                                {hablando === id ? <><Square size={14} aria-hidden="true" /> Detener</> : <><Volume2 size={16} aria-hidden="true" /> Escuchar el artículo</>}
+                              </button>
+                            </>
+                          )}
+                          </div>
                         </motion.div>
                       )}
                     </li>
@@ -310,16 +467,18 @@ export default function Normativa() {
         )}
       </AnimatePresence>
 
+      <Explorador cargar={cargarIndice} />
+
       {/* ---------- cómo funciona + monitor ---------- */}
       <div className="consulta__pie">
         <details className="explicacion">
           <summary>¿Cómo se entrenó el motor para responder?</summary>
           <ol>
             <li><strong>Extracción:</strong> se leyeron los PDF oficiales y se separó cada artículo: 246 del Estatuto y 115 del Reglamento.</li>
-            <li><strong>Pasajes:</strong> los artículos largos se partieron en 474 pasajes que se solapan, para no perder contexto.</li>
-            <li><strong>Vocabulario BM25:</strong> cada palabra normalizada es una de las 2 308 dimensiones; las palabras raras pesan más.</li>
-            <li><strong>Índice IEEE 754:</strong> cada pasaje se guardó como un vector de 2 308 reales de 32 bits en <code>indice.bin</code>.</li>
-            <li><strong>Consulta:</strong> la pregunta se vuelve otro vector y el motor NASM calcula 474 productos punto con SIMD.</li>
+            <li><strong>Pasajes:</strong> los artículos largos se partieron en 475 pasajes que se solapan, para no perder contexto.</li>
+            <li><strong>Vocabulario BM25:</strong> cada palabra normalizada es una de las 2 312 dimensiones; las palabras raras pesan más.</li>
+            <li><strong>Índice IEEE 754:</strong> cada pasaje se guardó como un vector de 2 312 reales de 32 bits en <code>indice.bin</code>.</li>
+            <li><strong>Consulta:</strong> la pregunta se vuelve otro vector y el motor NASM calcula 475 productos punto con SIMD.</li>
             <li><strong>Evaluación:</strong> con 14 preguntas de prueba, la respuesta correcta sale entre las 3 primeras en 12.</li>
           </ol>
         </details>

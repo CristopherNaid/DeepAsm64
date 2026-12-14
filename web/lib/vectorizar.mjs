@@ -172,11 +172,47 @@ export function reordenar(pregunta, candidatos, modelo, normas, k = 5) {
   for (const c of candidatos) {
     const p = modelo.pasajes[c.i], a = normas[p[0]];
     const inicio = new Set(tokens(a.texto.split(" ").slice(p[1], p[1] + 35).join(" ")));
-    const cab = new Set(tokens(`${a.nombre} ${a.seccion}`));
+    const cab = new Set(tokens(`${a.nombre} ${a.seccion} ${a.capitulo}`));
     const r1 = q.length ? q.filter((t) => inicio.has(t)).length / q.length : 0;
     const r2 = q.length ? q.filter((t) => cab.has(t)).length / q.length : 0;
     const s = Math.fround(c.s * (1 + 0.5 * r1 + 0.25 * r2));
     if (!mejor.has(p[0]) || mejor.get(p[0]).s < s) mejor.set(p[0], { i: p[0], pasaje: c.i, s0: c.s, s });
   }
   return [...mejor.values()].sort((x, y) => y.s - x.s).slice(0, k);
+}
+
+// ---------------------------------------------------------------------
+// Resaltado: marca en el texto COMPLETO del artículo lo que pidió el usuario.
+//   m = palabra de la pregunta (o su sinónimo): se subraya
+//   s = frase que mejor responde: fondo amarillo
+// Devuelve [[texto, {m, s}], …] sin cortar nada del artículo.
+// ---------------------------------------------------------------------
+export function resaltar(texto, pregunta) {
+  // palabras de la pregunta + sinónimos (menos la expansión de siglas: «ICU» no debe marcar «universitario»)
+  const q = new Set(tokens(pregunta, false));
+  for (const p of normalizar(pregunta).split(" ")) if (ALIAS[p] && !["icu", "hcu", "ful", "fup", "stu", "uagrm"].includes(p)) tokens(ALIAS[p], false).forEach((t) => q.add(t));
+  if (!q.size) return [[texto, { m: false, s: false }]];
+  const trozos = texto.split(/(\s+)/); // palabras y espacios, tal cual
+  const stems = trozos.map((w) => (/^\s*$/.test(w) ? [] : tokens(w, false)));
+  const coincide = stems.map((ts) => ts.some((t) => q.has(t)));
+  // frases: terminan en . ; : ? o en salto de lista (a), b), 1.)
+  const frases = []; let ini = 0, pos = 0;
+  trozos.forEach((w, i) => { if (/[.;:?]$/.test(w.trim()) && w.trim().length > 1 && !/^\d+\.?$/.test(w.trim())) { frases.push([ini, i]); ini = i + 1; } });
+  if (ini < trozos.length) frases.push([ini, trozos.length - 1]);
+  const puntaje = frases.map(([a, b]) => { const s = new Set(); for (let i = a; i <= b; i++) stems[i].forEach((t) => q.has(t) && s.add(t)); return s.size; });
+  const mejor = Math.max(0, ...puntaje);
+  const enFrase = new Array(trozos.length).fill(false);
+  if (mejor > 0) {
+    let usadas = 0;
+    frases.forEach(([a, b], k) => { if (puntaje[k] === mejor && usadas < 2) { usadas++; for (let i = a; i <= b; i++) enFrase[i] = true; } });
+  }
+  const out = [];
+  trozos.forEach((w, i) => {
+    const f = { m: coincide[i], s: enFrase[i] };
+    const ult = out[out.length - 1];
+    // los espacios entre dos palabras de la misma frase también quedan marcados
+    if (/^\s+$/.test(w) && ult) { const sig = enFrase[i + 1]; f.s = enFrase[i - 1] && sig; f.m = ult[1].m && coincide[i + 1]; }
+    if (ult && ult[1].m === f.m && ult[1].s === f.s) ult[0] += w; else out.push([w, f]);
+  });
+  return out;
 }

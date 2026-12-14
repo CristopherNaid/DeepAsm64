@@ -1,6 +1,6 @@
 // Aplicacion principal: consulta del Estatuto Organico de la UAGRM y del Reglamento
 // General y de Debates del ICU. El vector de la pregunta se arma con BM25
-// (lib/vectorizar.mjs) y el producto punto contra los 474 pasajes lo hace el motor
+// (lib/vectorizar.mjs) y el producto punto contra los 475 pasajes lo hace el motor
 // NASM ./consulta (SSE: movaps, mulps, addps) dentro de la funcion de Vercel.
 import fs from "fs";
 import path from "path";
@@ -13,7 +13,7 @@ const NORMAS = path.join(process.cwd(), "public", "normas");
 let MODELO = null;
 const monitor = { inicio: new Date().toISOString(), consultas: 0, ciclos_total: 0, articulos: {}, ultimas: [] };
 
-const ficha = (a, s) => ({ sigla: a.sigla, documento: a.doc, num: a.num, nombre: a.nombre, capitulo: a.capitulo, seccion: a.seccion, texto: a.texto, puntaje: +s.toFixed(4) });
+const ficha = (a, s, t = {}) => ({ sigla: a.sigla, documento: a.doc, num: a.num, nombre: a.nombre, titulo: a.titulo, capitulo: a.capitulo, seccion: a.seccion, texto: a.texto, puntaje: +s.toFixed(4), ia: Boolean(t.ia), soloIA: Boolean(t.soloIA) });
 
 function resumenMonitor() {
   const mas = Object.entries(monitor.articulos).sort((a, b) => b[1] - a[1]).slice(0, 8);
@@ -31,8 +31,12 @@ async function porPuente(pregunta) {
 }
 
 export async function POST(request) {
-  const { pregunta: p } = await request.json();
-  const pregunta = String(p || "").trim().slice(0, 300);
+  const cuerpo = await request.json();
+  const pregunta = String(cuerpo.pregunta || "").trim().slice(0, 300);
+  // Ayuda opcional de la IA: pregunta reescrita + palabras clave, y articulos candidatos segun el mapa.
+  const extra = String(cuerpo.extra || "").trim().slice(0, 600);
+  const sugeridos = (Array.isArray(cuerpo.sugeridos) ? cuerpo.sugeridos : []).slice(0, 4)
+    .filter((a) => (a.doc === "EO" || a.doc === "RD") && Number.isInteger(+a.num));
   if (pregunta.length < 3) return Response.json({ error: "Escribe una pregunta" }, { status: 400 });
   if (process.env.MOTOR_URL && process.env.MOTOR_TOKEN) {
     try { return await porPuente(pregunta); } catch { /* sigue con el motor local */ }
@@ -41,12 +45,22 @@ export async function POST(request) {
     if (!MODELO) MODELO = JSON.parse(fs.readFileSync(path.join(NORMAS, "modelo.json"), "utf8"));
     const t0 = process.hrtime.bigint();
     const directo = V.articuloDirecto(pregunta, MODELO.normas);
-    const vec = V.vectorPregunta(pregunta, MODELO);
+    const texto = extra ? `${pregunta} ${extra}` : pregunta;
+    const vec = V.vectorPregunta(texto, MODELO);
     const r = JSON.parse(await ejecutarNasm("consulta", [path.join(NORMAS, "indice.bin"), "40"], Buffer.from(vec.buffer)));
-    let top = V.reordenar(pregunta, r.top.map((t) => ({ i: t.p, s: t.s })), MODELO, MODELO.normas, 5);
+    let top = V.reordenar(texto, r.top.map((t) => ({ i: t.p, s: t.s })), MODELO, MODELO.normas, 8);
+    if (sugeridos.length) {
+      // los candidatos de la IA que el motor tambien encontro suben un 50 %; uno que el motor no vio entra al final
+      const idx = (a) => MODELO.normas.findIndex((n) => n.sigla === a.doc && n.num === +a.num);
+      const cand = new Set(sugeridos.map(idx).filter((i) => i >= 0));
+      top = top.map((t) => (cand.has(t.i) ? { ...t, s: t.s * 1.5, ia: true } : t)).sort((a, b) => b.s - a.s);
+      const fuera = [...cand].find((i) => !top.some((t) => t.i === i));
+      top = top.slice(0, fuera !== undefined ? 4 : 5);
+      if (fuera !== undefined) top.push({ i: fuera, s: 0, ia: true, soloIA: true });
+    } else top = top.slice(0, 5);
     if (directo !== null) top = [{ i: directo, s: 99 }, ...top.filter((t) => t.i !== directo)].slice(0, 5);
     const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-    const articulos = top.map((t) => ficha(MODELO.normas[t.i], t.s));
+    const articulos = top.map((t) => ficha(MODELO.normas[t.i], t.s, t));
     monitor.consultas++; monitor.ciclos_total += r.ciclos;
     for (const a of articulos.slice(0, 3)) { const k = `${a.sigla} ${a.num}`; monitor.articulos[k] = (monitor.articulos[k] || 0) + 1; }
     monitor.ultimas.unshift({ hora: new Date().toISOString(), pregunta, primero: `${articulos[0].sigla} ${articulos[0].num}`, ciclos: r.ciclos });

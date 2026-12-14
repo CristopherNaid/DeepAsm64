@@ -26,8 +26,8 @@ def parse(lineas, doc, sigla):
             cur={"doc":doc,"sigla":sigla,"num":int(m.group(1)),"nombre":nombre,**ctx,"texto":resto}
             continue
         u=s.upper()
-        if re.match(r"^T[IÍ]TULO\b", u): ctx["titulo"]=s; ctx["capitulo"]=""; ctx["seccion"]=""; pend="titulo"; 
-        elif re.match(r"^CAP[IÍ]TULO\b", u): ctx["capitulo"]=s; ctx["seccion"]=""; pend="capitulo"
+        if re.match(r"^T[IÍ]TULO\s+(PRIMERO|SEGUNDO|TERCERO|CUARTO|QUINTO|SEXTO|S[EÉ]PTIMO|OCTAVO|NOVENO|D[EÉ]CIMO|[IVX]+|[UÚ]NICO)\b", s): ctx["titulo"]=s; ctx["capitulo"]=""; ctx["seccion"]=""; pend="titulo"; 
+        elif re.match(r"^CAP[IÍ]TULO\s+(PRIMERO|SEGUNDO|TERCERO|CUARTO|QUINTO|SEXTO|S[EÉ]PTIMO|OCTAVO|NOVENO|D[EÉ]CIMO|[IVX]+|[UÚ]NICO)\b", s): ctx["capitulo"]=s; ctx["seccion"]=""; pend="capitulo"
         elif re.match(r"^SECCI[OÓ]N\b", u): ctx["seccion"]=s; pend="seccion"
         elif pend and s and len(s)<90 and (s.isupper() or (cur is None) or not cur["texto"] or True) and not s.endswith(".") and len(s.split())<=10 and pend:
             ctx[pend]+=" · "+s; pend=None; 

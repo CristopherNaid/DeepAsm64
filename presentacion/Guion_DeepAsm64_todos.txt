@@ -1,0 +1,127 @@
+*DeepAsm 64 · Proyecto N.º 123*
+*Orden de la exposición (22 diapositivas, ~15 min)*
+
+• CRISTOPHER: diapositivas 1–3
+• RUTH: diapositivas 4–6
+• VÍCTOR: diapositivas 7–9
+• JOSÉ: diapositivas 10–13
+• ANGEL: diapositivas 14–17
+• VÍCTOR (2.ª parte): diapositivas 18–19
+• RUTH (2.ª parte): diapositivas 20
+• CRISTOPHER (cierre): diapositivas 21–22
+
+
+━━━━━━━━━━━━━━━━━━
+*DeepAsm 64 · Proyecto N.º 123*
+*Parte de Carballo Lopez Cristopher Naid*
+Diapositivas: 1–3, 21–22
+
+📌 *Diapositiva 1: Portada*
+Buenos días, jurados, docentes y compañeros. Somos el equipo del Proyecto N.º 123, DeepAsm 64, de Programación Ensamblador, con la tutoría del MSc. Ing. Valentín Guzmán Flores. Nuestra aplicación responde preguntas sobre el Estatuto Orgánico de la UAGRM y el Reglamento General y de Debates del ICU, con un motor de búsqueda e inteligencia artificial escrito en ensamblador x86-64 con instrucciones SIMD.
+
+📌 *Diapositiva 2: El problema: encontrar el artículo correcto*
+El Estatuto Orgánico tiene 246 artículos en 126 páginas y el Reglamento General y de Debates del ICU 115 artículos en 22 páginas. Encontrar una respuesta concreta, como el quórum del ICU, obliga a leer mucho. DeepAsm 64 resuelve eso: escribes la pregunta y el motor, escrito en ensamblador, devuelve el artículo exacto.
+
+📌 *Diapositiva 3: Objetivo del proyecto*
+El objetivo general es una aplicación de consulta normativa cuyo motor está escrito en ensamblador. La pieza principal es la consulta del Estatuto y del Reglamento. Para lograrla construimos un motor NASM con instrucciones SIMD, una web que lo ejecuta en la nube, y como base teórica una neurona que muestra el aprendizaje bit a bit.
+
+➡️ _Pase:_ Ahora mi compañera Ruth les explica la base teórica.
+
+📌 *Diapositiva 21: Conclusiones*
+Concluimos que la aplicación responde sobre el Estatuto y el Reglamento con el artículo exacto; que el motor en ensamblador con instrucciones SIMD es rápido; que la preparación BM25 da buenos resultados; que la web ejecuta el motor real en la nube, responde con IA citando el artículo y se usa por voz; y que la neurona base vuelve visible el aprendizaje.
+
+📌 *Diapositiva 22: ¡Gracias! ¿Preguntas?*
+Muchas gracias por su atención. Somos Cristopher, Angel, Ruth, Víctor y José. La aplicación está en deepasm64.vercel.app y el código en GitHub, en el QR. Quedamos atentos a sus preguntas.
+
+_Consejo: no lo leas, dilo con tus palabras. Señala en la diapositiva lo que nombras._
+
+━━━━━━━━━━━━━━━━━━
+*DeepAsm 64 · Proyecto N.º 123*
+*Parte de Guzmán Colque Ruth Esther*
+Diapositivas: 4–6, 20
+
+📌 *Diapositiva 4: Los registros: donde vive la neurona*
+x86-64 tiene registros generales de 64 bits como RAX; sus mitades bajas se llaman EAX, AX y AL. Para los reales usamos los registros XMM de 128 bits; las instrucciones escalares como mulss trabajan solo en el carril de los bits 31 a 0. Cada dato de la neurona tiene un registro fijo: XMM0 la entrada, XMM1 el peso, XMM2 el sesgo, XMM3 la predicción, XMM4 la tasa y XMM6 el error.
+
+📌 *Diapositiva 5: IEEE 754: así se guarda el 2.5*
+Así se guarda 2.5 en 32 bits: 0x40200000. El primer bit, en azul, es el signo: cero, positivo. Los ocho siguientes, en rojo, son el exponente: 128 menos el sesgo 127 da 1, o sea dos a la uno. Los 23 bits verdes son la mantisa: 1.25. 1.25 por 2 es 2.5. En memoria x86 guarda los bytes al revés, 00 00 20 40, porque es little endian.
+
+📌 *Diapositiva 6: Base: el perceptrón y el gradiente*
+El perceptrón multiplica la entrada por el peso y le suma el sesgo: esa es la predicción. Se compara con el valor real y el error vuelve hacia atrás para corregir el peso y el sesgo. A la derecha está cada fórmula con la instrucción SSE que la hace: mulss multiplica, addss suma y subss resta.
+
+➡️ _Pase:_ Ahora mi compañero Víctor muestra cómo entrena la neurona en NASM.
+
+📌 *Diapositiva 20: Resultados*
+Resultados: la aplicación consulta 361 artículos partidos en 474 pasajes. Con 14 preguntas de prueba, en 12 la respuesta correcta aparece entre las tres primeras. Cada consulta cuesta alrededor de un millón de ciclos de reloj. Y la neurona base llega a un peso de 2.500069 en la época 400, con unos 12 ciclos por iteración.
+
+➡️ _Pase:_ Y para cerrar, nuestro líder Cristopher.
+
+_Consejo: no lo leas, dilo con tus palabras. Señala en la diapositiva lo que nombras._
+
+━━━━━━━━━━━━━━━━━━
+*DeepAsm 64 · Proyecto N.º 123*
+*Parte de Magne Manzano Víctor Alejandro*
+Diapositivas: 7–9, 18–19
+
+📌 *Diapositiva 7: El bucle de entrenamiento en NASM*
+Este es el bucle real de nucleo.asm, que aparece línea por línea. Se carga el ejemplo con direccionamiento rsi más rcx por 4. Cuatro instrucciones hacen el forward pass, subss calcula el error y cuatro más corrigen el sesgo y el peso. inc, cmp y jl recorren los cinco ejemplos. El peso y el sesgo no salen de los registros durante la época: por eso cada iteración cuesta tan pocos ciclos.
+
+📌 *Diapositiva 8: Entrenamiento: W llega a 2.500069*
+A la izquierda, el peso y el sesgo por época: empiezan en cero; en unas diez épocas el peso ya está cerca de 2.5 y luego se acomoda. En la época 400 el peso vale 2.500069. A la derecha, el error cuadrático medio en escala logarítmica: baja de 39.3 en la primera época a 1.5 por diez a la menos ocho en la 400.
+
+📌 *Diapositiva 9: Prueba de escritorio: registros y memoria*
+Hicimos la prueba de escritorio de una época completa. La hoja de registros muestra cada instrucción y en rojo lo que cambió. En memoria se ve el orden little endian: 1.0, que es 3F800000, aparece como 00 00 80 3F. Y el peso al final de la primera época, 0x3F42CB20, se descompone en exponente 126 por mantisa 1.52: 0.760912, lo mismo que imprime el motor real.
+
+➡️ _Pase:_ Ahora mi compañero José presenta la aplicación principal.
+
+📌 *Diapositiva 18: Arquitectura en la nube*
+La arquitectura es simple. Desde el celular se abre la web hecha en Next.js y publicada en Vercel. La web vectoriza la pregunta y llama al motor NASM, que se ejecuta en la nube como binario ELF de Linux x86-64 y mide sus ciclos con RDTSC. Con esos artículos, Google Gemini redacta la respuesta y los cita. Supabase guarda las cuentas y el historial de cada usuario. El código está en GitHub y cada cambio se publica solo.
+
+📌 *Diapositiva 19: La web en el celular*
+Desde el celular el jurado puede entrenar la neurona: elige la función, la tasa de aprendizaje y las épocas, y ve el registro XMM1 bit a bit. En el laboratorio IEEE 754 puede tocar cualquier bit y ver cómo cambia el número. Y en Velocidad mide con RDTSC millones de iteraciones. El QR lleva al código en GitHub.
+
+➡️ _Pase:_ Ahora mi compañera Ruth presenta los resultados.
+
+_Consejo: no lo leas, dilo con tus palabras. Señala en la diapositiva lo que nombras._
+
+━━━━━━━━━━━━━━━━━━
+*DeepAsm 64 · Proyecto N.º 123*
+*Parte de Rosa Cruz José María*
+Diapositivas: 10–13
+
+📌 *Diapositiva 10: La aplicación: consulta de la normativa*
+Esta es la aplicación principal. Une el Estatuto Orgánico, con 246 artículos, y el Reglamento General y de Debates del ICU, con 115. El usuario escribe una pregunta normal y la aplicación devuelve el artículo exacto, con su capítulo y sección. La pregunta se puede escribir o dictar. La respuesta llega en dos partes: lo que redacta la IA en la nube, Google Gemini, y la evidencia que encontró el motor en ensamblador.
+
+📌 *Diapositiva 11: Cómo se entrenó el motor para responder bien*
+Así preparamos, o entrenamos, el motor para que responda bien. Primero extrajimos los 361 artículos de los PDF oficiales. Los partimos en 474 pasajes que se solapan. Armamos un vocabulario de 2 308 palabras normalizadas con pesos BM25, donde las palabras más raras pesan más. Cada pasaje se guardó como un vector de reales IEEE 754 en el archivo indice.bin. Y lo evaluamos con 14 preguntas: en 12 la respuesta correcta sale entre las tres primeras. Al preguntar, la pregunta se convierte en vector y el motor NASM la compara con los 474 pasajes.
+
+📌 *Diapositiva 12: Las fórmulas que usa el motor*
+Estas son las fórmulas del motor de búsqueda. Cada palabra de cada pasaje recibe un peso BM25: depende de cuántas veces aparece, del largo del pasaje y de qué tan rara es la palabra. La rareza se mide con el IDF sobre los 474 pasajes. Y el puntaje de un pasaje es el producto punto entre el vector de la pregunta y el del pasaje: una suma de 2 308 productos que el motor hace de cuatro en cuatro con mulps y addps.
+
+📌 *Diapositiva 13: El motor SIMD: 4 reales por instrucción*
+Este es el corazón de la aplicación. movaps carga cuatro reales del pasaje y cuatro de la pregunta; mulps los multiplica de a cuatro y addps los acumula en los cuatro carriles del registro XMM. Al final, movhlps y shufps hacen la suma horizontal, y comiss decide si el pasaje entra al top. Son más de un millón de multiplicaciones por consulta, en alrededor de un millón de ciclos de reloj, y el resultado es el mismo que el cálculo en JavaScript.
+
+➡️ _Pase:_ Ahora mi compañero Angel hace la demostración en vivo.
+
+_Consejo: no lo leas, dilo con tus palabras. Señala en la diapositiva lo que nombras._
+
+━━━━━━━━━━━━━━━━━━
+*DeepAsm 64 · Proyecto N.º 123*
+*Parte de Azurduy Zambrana Angel Moisés*
+Diapositivas: 14–17
+
+📌 *Diapositiva 14: Demostración: pregúntale al Estatuto*
+Ahora la demostración en vivo en deepasm64.vercel.app. Preguntamos ¿quiénes conforman el ICU? y el motor NASM, que corre en la nube, devuelve el artículo 25 del Estatuto, con su capítulo y sección. Abajo se ven los ciclos de reloj que tomó la consulta: alrededor de un millón.
+
+📌 *Diapositiva 15: Demostración: pregúntale al Reglamento*
+Segunda pregunta: ¿cuánto tiempo tiene un consejero para hacer uso de la palabra? El motor encuentra el artículo 51 del Reglamento General y de Debates, Uso de la Palabra: cinco minutos por intervención, diez en la etapa en grande. La consulta tomó alrededor de 1,17 millones de ciclos de reloj en el motor NASM en la nube.
+
+📌 *Diapositiva 16: Una pregunta, dos respuestas*
+Esta es la consulta en vivo. A la izquierda, la respuesta de la IA: Google Gemini redacta en pocas líneas usando solo los artículos que encontró el motor, y cada cita es un botón que abre ese artículo. A la derecha, la respuesta del motor entrenado: el binario en ensamblador hizo 474 productos punto con SIMD y muestra el ranking, el puntaje BM25, el texto oficial y los ciclos de reloj. Así se ve qué dijo la IA y en qué se basó. La pregunta se puede dictar y la respuesta se puede escuchar.
+
+📌 *Diapositiva 17: Voz e historial con cuenta*
+Desde el celular se toca el micrófono y se dicta la pregunta; al terminar de hablar, la web consulta sola. Con el botón Escuchar, la respuesta de la IA, o cualquier artículo, se lee en voz alta. Y si el usuario crea su cuenta con correo y contraseña, cada consulta y cada entrenamiento quedan en su historial en Supabase. Las reglas de seguridad a nivel de filas hacen que cada usuario vea solo lo suyo. Sin cuenta, el historial queda en el mismo celular.
+
+➡️ _Pase:_ Ahora mi compañero Víctor explica la arquitectura.
+
+_Consejo: no lo leas, dilo con tus palabras. Señala en la diapositiva lo que nombras._

@@ -58,7 +58,14 @@ function entrenar(epocas) {
       { text: { text: "DeepAsm 64  ·  Proyecto N.º 123  ·  INF-221 FICCT – UAGRM",
           options: { x: 0.5, y: 5.28, w: 6.5, h: 0.25, fontSize: 9, color: MUTED, margin: 0 } } },
       { image: { x: 9.08, y: 5.17, w: 0.42, h: 0.42, path: IMG("logo_deepasm64.png") } },
-      { placeholder: { options: { name: "title", type: "title", x: 0.5, y: 0.3, w: 9, h: 0.75, fontSize: 30, bold: true,
+      // franja institucional como en la portada: UAGRM, FICCT e Instituto de Investigación FICCT
+      { rect: { x: 0, y: 0, w: 10, h: 0.42, fill: { color: "FFFFFF" } } },
+      { image: { x: 0.3, y: 0.06, w: 0.6, h: 0.3, path: IMG("logo_uagrm.png") } },
+      { image: { x: 0.98, y: 0.04, w: 0.262, h: 0.34, path: IMG("escudo_hd.png") } },
+      { text: { text: "Universidad Autónoma Gabriel René Moreno  ·  FICCT", options: { x: 1.36, y: 0.07, w: 5.2, h: 0.28, fontSize: 9, bold: true, color: NAVY, margin: 0, valign: "middle" } } },
+      { image: { x: 8.78, y: 0.045, w: 0.86, h: 0.86 * 316 / 800, path: IMG("logo_iicct.png") } },
+      { line: { x: 0, y: 0.42, w: 10, h: 0, line: { color: RED, width: 1.5 } } },
+      { placeholder: { options: { name: "title", type: "title", x: 0.5, y: 0.46, w: 9, h: 0.62, fontSize: 27, bold: true,
           color: NAVY, fontFace: "Cambria", valign: "middle", margin: 0 }, text: "Título" } },
     ],
     slideNumber: { x: 8.45, y: 5.28, w: 0.5, h: 0.25, fontSize: 9, color: MUTED, align: "right" },
@@ -471,7 +478,7 @@ function entrenar(epocas) {
   });
   const vh = [
     [ic.mic, RED, "Dictar", "Reconocimiento de voz del navegador en español; al terminar de hablar, consulta sola."],
-    [ic.parlante, NAVY, "Escuchar", "La respuesta de la IA se lee en voz alta, con las citas."],
+    [ic.parlante, NAVY, "Escuchar", "La respuesta de la IA y cada artículo se leen en voz alta."],
     [ic.usuario, GREEN, "Cuenta con correo y contraseña", "Supabase Auth guarda cada consulta y entrenamiento; con RLS cada usuario solo ve lo suyo."],
   ];
   vh.forEach(([d, c, t, txt], i) => {
@@ -481,7 +488,7 @@ function entrenar(epocas) {
     s.addText([{ text: t, options: { bold: true, color: INK, breakLine: true } }, { text: txt, options: { color: MUTED, fontSize: 11 } }],
       { objectName: `a${3 + i}_float_vx${i}t`, isTextBox: true, x: 6.1, y: y + 0.06, w: 3.3, h: 1.0, fontSize: 13, margin: 0, valign: "middle" });
   });
-  s.addNotes("Desde el celular se toca el micrófono y se dicta la pregunta; al terminar de hablar, la web consulta sola. Con el botón Escuchar, la respuesta de la IA se lee en voz alta. Y si el usuario crea su cuenta con correo y contraseña, cada consulta y cada entrenamiento quedan en su historial en Supabase. Las reglas de seguridad a nivel de filas hacen que cada usuario vea solo lo suyo. Sin cuenta, el historial queda en el mismo celular.");
+  s.addNotes("Desde el celular se toca el micrófono y se dicta la pregunta; al terminar de hablar, la web consulta sola. Con el botón Escuchar, la respuesta de la IA, o cualquier artículo, se lee en voz alta. Y si el usuario crea su cuenta con correo y contraseña, cada consulta y cada entrenamiento quedan en su historial en Supabase. Las reglas de seguridad a nivel de filas hacen que cada usuario vea solo lo suyo. Sin cuenta, el historial queda en el mismo celular.");
 
   // ================= 14. ARQUITECTURA =================
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Aplicación" });
