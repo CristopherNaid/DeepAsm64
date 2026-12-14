@@ -934,3 +934,123 @@ select { background-color: #fff; color: var(--tinta); }
 .pasos strong { color: var(--marino); }
 .pasos li > span:last-child { font-size: 0.9rem; color: var(--tinta-suave); line-height: 1.45; }
 .carril, .seguimiento, .explorador, .consulta__pregunta, .ranking__item { scroll-margin-top: 84px; }
+
+/* =====================================================================
+   REDISEÑO 13/12: papel, tinta y resaltador; el motor como consola.
+   Papel #FFFFFF · Fondo #F2F3F5 · Tinta #161A21 · Gris #5B6472
+   Azul UAGRM #1F3A68 · Rojo FICCT #B4152F (solo acciones) · Resaltador #FFE066
+   Consola #12161D con cifras en ámbar #F0B429
+   ===================================================================== */
+:root {
+  --fondo: #f2f3f5; --papel: #ffffff; --tinta: #161a21; --tinta-suave: #5b6472; --borde: #dfe2e7;
+  --marino: #1f3a68; --marino-claro: #2c5390; --marino-oscuro: #13223d;
+  --rojo-ficct: #b4152f; --dorado: #f0b429; --resaltador: #ffe066;
+  --consola: #12161d; --consola-2: #1b212b; --consola-texto: #d8dee8; --consola-suave: #8d97a8;
+}
+body { background: var(--fondo); color: var(--tinta); }
+
+/* franja institucional y barra de la app: blancas, separadas por filetes */
+.franja { border-bottom: 1px solid var(--borde); }
+.franja__texto { border-left-color: var(--rojo-ficct); }
+.franja__universidad { color: var(--tinta); }
+.barra-app { background: rgba(255, 255, 255, 0.92); backdrop-filter: saturate(1.4) blur(10px); color: var(--tinta);
+  border-bottom: 1px solid var(--borde); box-shadow: none; }
+.barra-app::after { content: ""; display: block; height: 3px; background: linear-gradient(90deg, var(--rojo-ficct) 0 33%, var(--marino) 33% 66%, var(--dorado) 66%); }
+.barra-app__logo { border: 1px solid var(--borde); }
+.barra-app__sub { color: var(--tinta-suave); }
+.barra-app__historial { background: #fff; color: var(--tinta); border-color: var(--borde); }
+.barra-app__historial:hover { background: var(--fondo); border-color: var(--tinta-suave); }
+
+/* buscador: página de papel, sin tarjeta azul */
+.consulta__pregunta { background: transparent; color: var(--tinta); padding: clamp(0.5rem, 3vw, 1.5rem) 0 0; border-radius: 0; overflow: visible; }
+.consulta__pregunta::after { display: none; }
+.consulta__titulo { font-size: clamp(1.9rem, 5vw, 3.1rem); line-height: 1.08; letter-spacing: -0.02em; max-width: 18ch; color: var(--tinta); margin-bottom: 0.6rem; }
+.consulta__bajada { color: var(--tinta-suave); font-size: 1.05rem; margin-bottom: 1.4rem; }
+.barra-pregunta { border: 2px solid var(--tinta); border-radius: 14px; box-shadow: 0 10px 30px rgba(22, 26, 33, 0.08); padding: 0.45rem 0.45rem 0.45rem 1rem; }
+.barra-pregunta:focus-within { box-shadow: 0 0 0 4px rgba(255, 224, 102, 0.85), 0 10px 30px rgba(22, 26, 33, 0.08); }
+.barra-pregunta input { font-size: 1.12rem; }
+.barra-pregunta__lupa { color: var(--tinta); }
+.barra-pregunta__voz { border-color: var(--borde); color: var(--tinta); }
+.barra-pregunta__enviar { background: var(--rojo-ficct); border-radius: 10px; }
+.barra-pregunta__enviar:hover { background: #941026; }
+.barra-pregunta :is(button, input):focus-visible { outline-color: var(--marino); }
+.sugerencias { margin-top: 0.9rem; }
+.sugerencia { background: #fff; color: var(--tinta); border: 1px solid var(--borde); }
+.sugerencia:hover { background: var(--resaltador); border-color: #e9c94a; }
+.sugerencia:focus-visible { outline-color: var(--marino); }
+.aviso-voz { color: var(--rojo-ficct); }
+@media (max-width: 560px) { .sugerencias { margin-inline: -1rem; padding-inline: 1rem; } }
+
+/* tres pasos */
+.pasos li { border-radius: 12px; box-shadow: none; }
+.pasos__n { background: var(--tinta); }
+.pasos li:nth-child(2) .pasos__n { background: var(--consola); color: var(--dorado); }
+.pasos li:nth-child(3) .pasos__n { background: var(--resaltador); color: var(--tinta); }
+.pasos strong { color: var(--tinta); }
+
+/* carril de la IA: papel con filete rojo */
+.carril { border-radius: 14px; border-color: var(--borde); }
+.carril--ia { border-top: 0; box-shadow: inset 0 3px 0 var(--rojo-ficct); }
+.carril__icono { background: #fbe9ec; color: var(--rojo-ficct); }
+.carril__cabecera h3 { color: var(--tinta); }
+.cita { background: var(--resaltador); border-color: #e9c94a; color: var(--tinta); }
+.cita:hover:not(:disabled) { background: var(--tinta); color: var(--resaltador); }
+.chat__pregunta, .chat__actual { background: var(--tinta); }
+.chat__respuesta { background: var(--fondo); }
+.seguimiento button { background: var(--tinta); }
+.entendida { background: var(--consola-2); color: var(--consola-suave); }
+.entendida svg { color: var(--dorado); }
+.entendida em { color: var(--consola-texto); }
+
+/* carril del motor: consola oscura; el artículo abierto es una hoja de papel */
+.carril--motor { background: var(--consola); border-color: var(--consola); color: var(--consola-texto); border-top: 0; }
+.carril--motor .carril__cabecera h3 { color: #fff; }
+.carril--motor .carril__fuente, .carril--motor .carril__aviso { color: var(--consola-suave); }
+.carril__icono--motor { background: var(--consola-2); color: var(--dorado); }
+.medidores div { background: var(--consola-2); }
+.medidores dt { color: var(--consola-suave); }
+.medidores dd { color: var(--dorado); }
+.ranking__item { border-color: #2a313d; background: var(--consola-2); }
+.ranking__item--abierto { border-color: var(--dorado); box-shadow: none; }
+.ranking__boton { background: transparent; color: var(--consola-texto); }
+.ranking__boton:hover { background: #222a36; }
+.ranking__puesto { background: #2a313d; color: var(--dorado); }
+.ranking__barra { background: #2a313d; }
+.ranking__barra span { background: var(--dorado); }
+.ranking__puntaje { color: var(--consola-suave); }
+.etiqueta-ia { background: #2a313d; color: var(--dorado); }
+.articulo { background: var(--papel); color: var(--tinta); border-top: 1px solid #2a313d; margin: 0 0.5rem 0.5rem; border-radius: 0 0 10px 10px; padding: 0.2rem 1rem 1rem; }
+.articulo__ubicacion { color: var(--tinta-suave); }
+.resalta-frase, mark.resalta-frase.resalta-palabra { background: var(--resaltador); }
+.resalta-palabra { text-decoration-color: var(--rojo-ficct); }
+.articulo .boton-escuchar { background: #fff; }
+.boton-escuchar { color: var(--tinta); border-color: var(--borde); }
+.boton-escuchar[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); }
+
+/* explorador, explicación y monitor */
+.explicacion, .monitor { border-radius: 14px; border-color: var(--borde); }
+.explicacion summary { color: var(--tinta); }
+.explorador__articulo { background: var(--papel); border-color: var(--borde); }
+.explorador__articulo h4 { color: var(--tinta); }
+.sugerencia-clara { color: var(--tinta); }
+.sugerencia-clara[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+.monitor li span:last-child { color: var(--tinta); }
+
+/* panel lateral */
+.lista-consultas__boton { border-left-color: var(--resaltador); }
+.panel__fondo { background: rgba(22, 26, 33, 0.45); }
+.historial__barra h2 { color: var(--tinta); }
+
+/* pie */
+.pie { background: var(--papel); border-top: 1px solid var(--borde); color: var(--tinta-suave); }
+.consulta__encabezado { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2rem; align-items: end; }
+.mini-consola {
+  margin: 0 0 1.4rem; padding: 0.9rem 1.1rem; background: var(--consola); color: var(--consola-texto);
+  border-radius: 12px; font: 500 0.92rem/1.7 var(--mono); white-space: pre; box-shadow: 0 14px 30px rgba(18, 22, 29, 0.18);
+  transform: rotate(1.2deg);
+}
+.mini-consola__archivo { color: var(--consola-suave); font-size: 0.8rem; }
+.mini-consola__k { color: var(--dorado); }
+.mini-consola__c { color: #7f8a9c; }
+@media (max-width: 900px) { .consulta__encabezado { grid-template-columns: 1fr; } .mini-consola { display: none; } }
+.consulta { grid-template-columns: minmax(0, 1fr); } .consulta > * { min-width: 0; } .consulta__pregunta { min-width: 0; }

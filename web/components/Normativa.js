@@ -340,8 +340,19 @@ export default function Normativa() {
     <div className="consulta">
       {/* ---------- pregunta ---------- */}
       <section className="consulta__pregunta" aria-labelledby="titulo-consulta">
-        <h1 id="titulo-consulta" className="consulta__titulo">Pregúntale al Estatuto y al Reglamento del ICU</h1>
-        <p className="consulta__bajada">Escribe o dicta tu pregunta. Te respondemos con el artículo exacto de la normativa de la UAGRM.</p>
+        <div className="consulta__encabezado">
+          <div>
+            <h1 id="titulo-consulta" className="consulta__titulo">Pregúntale al Estatuto y al Reglamento del ICU</h1>
+            <p className="consulta__bajada">Escribe o dicta tu pregunta. Te respondemos con el artículo exacto de la normativa de la UAGRM.</p>
+          </div>
+          <pre className="mini-consola" aria-hidden="true" translate="no">
+            <span className="mini-consola__archivo">motor/consulta.asm</span>{"\n"}
+            <span className="mini-consola__k">movaps</span> xmm1, [rsi]{"\n"}
+            <span className="mini-consola__k">mulps </span> xmm1, [rdi]{"\n"}
+            <span className="mini-consola__k">addps </span> xmm0, xmm1{"\n"}
+            <span className="mini-consola__c">; 475 pasajes × 2 312 reales</span>
+          </pre>
+        </div>
         <form className="barra-pregunta" onSubmit={(e) => { e.preventDefault(); consultar(); }}>
           <Search className="barra-pregunta__lupa" size={20} aria-hidden="true" />
           <input value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder={escuchando ? "Te escucho…" : "Ej.: ¿cuál es el quórum del ICU?…"} name="pregunta" autoComplete="off"
